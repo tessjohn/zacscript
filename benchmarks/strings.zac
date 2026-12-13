@@ -1,0 +1,9 @@
+// Building a string one piece at a time, then using it as a map key.
+fun run(n) {
+  var s = "";
+  for (var i = 0; i < n; i = i + 1) s = s + "x";
+  var seen = HashMap();
+  seen[s] = true;
+  return len(seen);
+}
+assert run(2000) == 1;

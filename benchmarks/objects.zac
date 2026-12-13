@@ -1,0 +1,14 @@
+// Object creation, field writes and reads, and method calls.
+class Point {
+  init(x, y) { this.x = x; this.y = y; }
+  sum() { return this.x + this.y; }
+}
+fun run(n) {
+  var total = 0;
+  for (var i = 0; i < n; i = i + 1) {
+    var p = Point(i, 1);
+    total = total + p.sum();
+  }
+  return total;
+}
+assert run(20000) == 200010000;

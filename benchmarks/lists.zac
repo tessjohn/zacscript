@@ -1,0 +1,9 @@
+// List pushes and indexed reads.
+fun run(n) {
+  var xs = [];
+  for (var i = 0; i < n; i = i + 1) push(xs, i);
+  var total = 0;
+  for (var i = 0; i < n; i = i + 1) total = total + xs[i];
+  return total;
+}
+assert run(50000) == 1249975000;

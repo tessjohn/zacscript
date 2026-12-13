@@ -1,0 +1,48 @@
+// Are We Fast Yet: Towers, ported from benchmarks/Lua/towers.lua.
+class TowersDisk {
+  init(size) { this.size = size; this.rest = nil; }
+}
+class Towers {
+  benchmark() {
+    this.piles = [nil, nil, nil];
+    this.buildTowerAt(0, 13);
+    this.movesDone = 0;
+    this.moveDisks(13, 0, 1);
+    return this.movesDone;
+  }
+  verifyResult(result) { return result == 8191; }
+  pushDisk(disk, pile) {
+    var top = this.piles[pile];
+    if (top != nil and disk.size >= top.size) raise TypeError("Cannot put a big disk on a smaller one");
+    disk.rest = top;
+    this.piles[pile] = disk;
+  }
+  popDiskFrom(pile) {
+    var top = this.piles[pile];
+    assert top != nil, "Attempting to remove a disk from an empty pile";
+    this.piles[pile] = top.rest;
+    top.rest = nil;
+    return top;
+  }
+  moveTopDisk(fromPile, toPile) {
+    this.pushDisk(this.popDiskFrom(fromPile), toPile);
+    this.movesDone = this.movesDone + 1;
+  }
+  buildTowerAt(pile, disks) {
+    for (var i = disks; i >= 1; i = i - 1) this.pushDisk(TowersDisk(i), pile);
+  }
+  moveDisks(disks, fromPile, toPile) {
+    if (disks == 1) {
+      this.moveTopDisk(fromPile, toPile);
+    } else {
+      var otherPile = 3 - fromPile - toPile;
+      this.moveDisks(disks - 1, fromPile, otherPile);
+      this.moveTopDisk(fromPile, toPile);
+      this.moveDisks(disks - 1, otherPile, toPile);
+    }
+  }
+}
+
+// One inner iteration, verified. BenchmarkPrograms times this run.
+var bench = Towers();
+assert bench.verifyResult(bench.benchmark());

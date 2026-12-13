@@ -1,0 +1,45 @@
+// Are We Fast Yet: List, ported from benchmarks/Lua/list.lua.
+class Element {
+  init(v, n) { this.val = v; this.rest = n; }
+  sum() {
+    if (this.rest == nil) return this.val;
+    return this.val + this.rest.sum();
+  }
+  length() {
+    if (this.rest == nil) return 1;
+    return 1 + this.rest.length();
+  }
+}
+class List {
+  benchmark() {
+    this.takCount = 0;
+    var result = this.tak(this.makeList(15), this.makeList(10), this.makeList(6));
+    return result.length() + result.sum();
+  }
+  verifyResult(result) { return result == 65 and this.takCount == 2809; }
+  makeList(length) {
+    if (length == 0) return nil;
+    return Element(length, this.makeList(length - 1));
+  }
+  isShorterThan(x, y) {
+    var xTail = x;
+    var yTail = y;
+    while (yTail != nil) {
+      if (xTail == nil) return true;
+      xTail = xTail.rest;
+      yTail = yTail.rest;
+    }
+    return false;
+  }
+  tak(x, y, z) {
+    this.takCount = this.takCount + 1;
+    if (this.isShorterThan(y, x)) {
+      return this.tak(this.tak(x.rest, y, z), this.tak(y.rest, z, x), this.tak(z.rest, x, y));
+    }
+    return z;
+  }
+}
+
+// One inner iteration, verified. BenchmarkPrograms times this run.
+var bench = List();
+assert bench.verifyResult(bench.benchmark());

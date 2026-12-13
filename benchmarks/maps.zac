@@ -1,0 +1,9 @@
+// HashMap inserts and reads with number keys.
+fun run(n) {
+  var m = HashMap();
+  for (var i = 0; i < n; i = i + 1) m[i] = i * 2;
+  var total = 0;
+  for (var i = 0; i < n; i = i + 1) total = total + m[i];
+  return total;
+}
+assert run(20000) == 399980000;
