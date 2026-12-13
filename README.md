@@ -48,6 +48,19 @@ Add a regression case whenever a language feature or bug fix changes what a prog
 
 `.github/workflows/ci.yml` runs vet, the full test suite and the race checks on GitHub Actions for pushes and pull requests. It uses an Ubuntu runner and the Go version declared in `go.mod`. A failed check fails the job. No deployment, test-download or report-artifact behaviour is configured.
 
+## Performance and production readiness
+
+Zacscript is not ready for production use yet: programs cannot read input, format numbers as text or import other files, and the interpreter runs 5–12 times slower than CPython. The [production readiness review](docs/production-review.md) compares it with Python, Ruby, Go and Rust. [Performance](docs/performance.md) explains why the VM is slow, mainly its 72-byte `Value`, and lists the fixes in order of payoff.
+
+Measure performance changes with the program benchmarks and compare 10 runs of each version with `benchstat`:
+
+```sh
+go test -run '^$' -bench '^BenchmarkPrograms$' -benchmem -count=10 > new.txt
+go run golang.org/x/perf/cmd/benchstat@latest old.txt new.txt
+```
+
+[Benchmarking](docs/benchmarking.md) covers the suite, the recorded baseline, cross-language comparisons and the Are We Fast Yet ports.
+
 ## End-to-end smoke test
 
 Run the self-checking [Zacscript program](testdata/smoke.zac) through the actual CLI:

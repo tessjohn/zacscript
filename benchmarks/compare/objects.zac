@@ -1,0 +1,4 @@
+class Point { init(x, y) { this.x = x; this.y = y; } sum() { return this.x + this.y; } }
+var t = 0;
+for (var i = 0; i < 2000000; i = i + 1) { var p = Point(i, 1); t = t + p.sum(); }
+print t;
