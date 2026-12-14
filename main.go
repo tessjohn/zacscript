@@ -15,12 +15,14 @@ func main() {
 	lint := flags.Bool("lint", false, "warn about risky rescues, undefined globals and ambiguous forwarding in script files")
 	test := flags.Bool("test", false, "run the file's /// assert tests instead of the file")
 	check := flags.Bool("check", false, "compile a script without running it")
+	emitGo := flags.Bool("emit-go", false, "write standalone Go source for the experimental numeric subset")
 	debug := flags.Bool("debug", false, "enable development checks and source excerpts")
 	contracts := flags.Bool("contracts", false, "check require and ensure (default on with -debug or -test)")
 	flags.Usage = func() {
 		fmt.Fprintln(os.Stderr, "Usage: zacscript [-trace] [-lint] [-debug] [-contracts=true|false] [path]")
 		fmt.Fprintln(os.Stderr, "       zacscript -test [-trace] [-contracts=true|false] path")
 		fmt.Fprintln(os.Stderr, "       zacscript -check [-lint] [-contracts=true|false] path")
+		fmt.Fprintln(os.Stderr, "       zacscript -emit-go path")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(os.Args[1:]); err != nil {
@@ -38,6 +40,9 @@ func main() {
 		}
 	})
 	switch {
+	case *emitGo && (flags.NArg() != 1 || flags.NFlag() != 1):
+		flags.Usage()
+		os.Exit(64)
 	case *check && (*test || flags.NArg() != 1):
 		flags.Usage()
 		os.Exit(64)
@@ -51,7 +56,7 @@ func main() {
 	case 0:
 		repl(&vm)
 	case 1:
-		runFile(&vm, flags.Arg(0), *lint, *check)
+		runFile(&vm, flags.Arg(0), *lint, *check, *emitGo)
 	default:
 		flags.Usage()
 		os.Exit(64)
@@ -78,7 +83,7 @@ func repl(vm *VM) {
 	}
 }
 
-func runFile(vm *VM, path string, lintEnabled, check bool) {
+func runFile(vm *VM, path string, lintEnabled, check, emitGo bool) {
 	vm.sourcePath = path
 	source, err := os.ReadFile(path)
 	if err != nil {
@@ -89,9 +94,21 @@ func runFile(vm *VM, path string, lintEnabled, check bool) {
 	if lintEnabled {
 		lint = &globalLint{declarations: make(map[string]struct{})}
 	}
-	if check {
-		if !compile(string(source), &Chunk{}, vm, lint) {
+	if check || emitGo {
+		var chunk Chunk
+		if !compile(string(source), &chunk, vm, lint) {
 			os.Exit(65)
+		}
+		if emitGo {
+			program, err := emitGoSource(&chunk)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "%s: -emit-go: %v\n", path, err)
+				os.Exit(65)
+			}
+			if _, err := os.Stdout.Write(program); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(74)
+			}
 		}
 		if lint != nil {
 			lint.warn(os.Stderr, &vm.globals)

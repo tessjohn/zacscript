@@ -79,14 +79,14 @@ func (instance *ObjInstance) diagnostic(name string) Value {
 		return StringValue(info.message)
 	case "cause":
 		if info.cause != nil {
-			return Value{kind: instanceKind, instance: info.cause}
+			return Value{kind: instanceKind, ref: info.cause}
 		}
 	case "cleanupFailures":
 		list := &ObjList{}
 		for _, failure := range info.cleanup {
-			list.items = append(list.items, Value{kind: instanceKind, instance: failure})
+			list.items = append(list.items, Value{kind: instanceKind, ref: failure})
 		}
-		return Value{kind: listKind, list: list}
+		return Value{kind: listKind, ref: list}
 	case "stack", "frames":
 		// Give callers their own list so edits cannot change a later rethrow.
 		list := &ObjList{}
@@ -95,14 +95,14 @@ func (instance *ObjInstance) diagnostic(name string) Value {
 				list.items = append(list.items, StringValue(fmt.Sprintf("[line %d] in %s", entry.line, entry.label())))
 				continue
 			}
-			frame := &ObjInstance{class: ClassValue(StringValue("StackFrame").object).class}
+			frame := &ObjInstance{class: ClassValue(StringValue("StackFrame").asString()).asClass()}
 			loc := entry.source.resolve(entry.span, entry.line)
 			for _, field := range []string{"file", "line", "column", "function"} {
 				frame.fields.Set(StringValue(field), loc.property(field, entry.function))
 			}
-			list.items = append(list.items, Value{kind: instanceKind, instance: frame})
+			list.items = append(list.items, Value{kind: instanceKind, ref: frame})
 		}
-		return Value{kind: listKind, list: list}
+		return Value{kind: listKind, ref: list}
 	case "file", "line", "column", "function":
 		if len(info.trace) > 0 {
 			entry := info.trace[0]
@@ -166,7 +166,7 @@ func (vm *VM) linkRescue(err *ObjInstance) {
 		if !h.rescuing {
 			continue
 		}
-		original := vm.Stack[h.stackTop].instance
+		original := vm.Stack[h.stackTop].asInstance()
 		// An unraised exception can only be reachable as an explicit cause.
 		if err.failure.usedAsCause && original.anyFailure(func(e *ObjInstance) bool { return e == err }) {
 			return
@@ -191,7 +191,7 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 		h := vm.handlers[i]
 		if h.resuming {
 			// A second failure escaped release. Keep the original identity and trace.
-			original := vm.Stack[h.stackTop].instance
+			original := vm.Stack[h.stackTop].asInstance()
 			if original != err {
 				original.failure.cleanup = append(original.failure.cleanup, err)
 				original.failure.fatal = original.failure.fatal || err.failure.fatal
@@ -214,10 +214,10 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 				vm.Chunk, vm.IP = owner.chunk, owner.ip
 			}
 			vm.truncateStack(h.stackTop)
-			reason := Value{kind: instanceKind, instance: err}
+			reason := Value{kind: instanceKind, ref: err}
 			vm.push(reason)
 			if message := vm.callRelease(h, reason); message != "" {
-				secondary := &ObjInstance{class: ClassValue(StringValue(vm.failureKind).object).class, failure: &exceptionInfo{message: message, trace: vm.captureTrace()}}
+				secondary := &ObjInstance{class: ClassValue(StringValue(vm.failureKind).asString()).asClass(), failure: &exceptionInfo{message: message, trace: vm.captureTrace()}}
 				err.failure.cleanup = append(err.failure.cleanup, secondary)
 				continue
 			}
@@ -232,7 +232,7 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 				if id < 0 || id >= len(vm.globals.bindings) {
 					return false
 				}
-				if vm.globals.bindings[id].value.class == err.class {
+				if vm.globals.bindings[id].value.asClass() == err.class {
 					matches = true
 					break
 				}
@@ -248,7 +248,7 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 			clear(vm.frames[h.frames:])
 			vm.frames = vm.frames[:h.frames]
 			vm.truncateStack(h.stackTop)
-			vm.push(Value{kind: instanceKind, instance: err})
+			vm.push(Value{kind: instanceKind, ref: err})
 			vm.Chunk = vm.frames[h.frames-1].chunk
 			vm.IP = clause.target
 			return true

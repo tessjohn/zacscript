@@ -21,9 +21,9 @@ var clockStart = time.Now()
 // VM holds the state needed to execute a chunk of bytecode.
 type VM struct {
 	Chunk          *Chunk
-	IP             int // Byte offset of the next byte to read.
-	Stack          []Value
-	StackTop       int // Index of the next unused stack slot.
+	IP             int     // Byte offset of the next byte to read.
+	Stack          []Value // During execution only Stack[:StackTop] is live.
+	StackTop       int     // Index of the next unused stack slot.
 	TraceExecution bool
 	Contracts      bool // Used only when compiling source.
 	sourcePath     string
@@ -36,6 +36,7 @@ type VM struct {
 	families       map[string][]int // Rescue filters available to later REPL compilations.
 	handlers       []errorHandler
 	frames         []callFrame
+	fieldHints     [64]uint8 // Last inline slot at a property read, indexed by bytecode offset.
 	compiling      *Chunk
 	stringBytes    uint64 // Estimated managed object and payload bytes, not Go heap usage.
 	nextGC         uint64
@@ -66,6 +67,7 @@ type callFrame struct {
 	chunk             *Chunk
 	ip                int
 	base              int
+	floor             int // First slot above the callee and parameters.
 	handlerBase       int
 	constantsInterned bool
 }
@@ -148,8 +150,8 @@ func initialBinding(name string) globalBinding {
 	default:
 		if builtinExceptions[name] {
 			binding.defined, binding.exception = true, true
-			binding.value = ClassValue(StringValue(name).object)
-			binding.value.class.exception, binding.value.class.shortException = true, true
+			binding.value = ClassValue(StringValue(name).asString())
+			binding.value.asClass().exception, binding.value.asClass().shortException = true, true
 			binding.static = staticType{kind: typeClass, name: name}
 		}
 	}
@@ -166,6 +168,7 @@ func (vm *VM) interpretSource(source string, lint *globalLint) InterpretResult {
 	// The previous execution is no longer active, including after an error.
 	vm.Chunk = nil
 	vm.truncateStack(0)
+	vm.Stack = vm.Stack[:0]
 	vm.handlers = vm.handlers[:0]
 	var chunk Chunk
 	if !compile(source, &chunk, vm, lint) {
@@ -203,9 +206,11 @@ func (vm *VM) interpretChunk(chunk *Chunk, constantsInterned bool) InterpretResu
 	vm.Chunk = chunk
 	vm.IP = 0
 	vm.truncateStack(0)
+	vm.Stack = vm.Stack[:cap(vm.Stack)]
 	vm.handlers = vm.handlers[:0]
 	vm.frames = append(vm.frames[:0], callFrame{chunk: chunk, constantsInterned: constantsInterned})
 	defer func() {
+		vm.Stack = vm.Stack[:vm.StackTop]
 		clear(vm.frames)
 		vm.frames = vm.frames[:0]
 	}()
@@ -213,22 +218,38 @@ func (vm *VM) interpretChunk(chunk *Chunk, constantsInterned bool) InterpretResu
 }
 
 func (vm *VM) truncateStack(top int) {
-	clear(vm.Stack[top:])
-	vm.Stack = vm.Stack[:top]
+	clear(vm.Stack[top:vm.StackTop])
 	vm.StackTop = top
 }
 
+// Replace the receiver or callee and release the remaining operands.
+func (vm *VM) replaceOperands(slot int, result Value) {
+	vm.Stack[slot] = result
+	if slot+1 < vm.StackTop {
+		vm.truncateStack(slot + 1)
+	}
+}
+
 func (vm *VM) push(value Value) {
-	vm.Stack = append(vm.Stack, value)
-	vm.StackTop = len(vm.Stack)
+	if vm.StackTop == len(vm.Stack) {
+		vm.Stack = append(vm.Stack, value)
+		vm.Stack = vm.Stack[:cap(vm.Stack)]
+	} else {
+		vm.Stack[vm.StackTop] = value
+	}
+	vm.StackTop++
+}
+
+// Only the reference can retain an object. Push overwrites the entire slot.
+func (vm *VM) drop() {
+	vm.StackTop--
+	vm.Stack[vm.StackTop].ref = nil
 }
 
 // Callers check that the stack contains a value before popping.
 func (vm *VM) pop() Value {
-	vm.StackTop--
-	value := vm.Stack[vm.StackTop]
-	vm.Stack[vm.StackTop] = Value{}
-	vm.Stack = vm.Stack[:vm.StackTop]
+	value := vm.Stack[vm.StackTop-1]
+	vm.drop()
 	return value
 }
 
@@ -237,11 +258,7 @@ func (vm *VM) run() InterpretResult {
 	var contract string
 	for vm.IP < len(vm.Chunk.Code) {
 		frame := &vm.frames[len(vm.frames)-1]
-		floor := frame.base
-		if frame.function != nil {
-			floor += frame.function.arity + 1 // Protect the callee and parameters.
-		}
-		available := vm.StackTop - floor
+		available := vm.StackTop - frame.floor
 		if vm.TraceExecution {
 			fmt.Print("stack:")
 			for i := 0; i < vm.StackTop; i++ {
@@ -265,7 +282,7 @@ func (vm *VM) run() InterpretResult {
 				return InterpretRuntimeError
 			}
 			vm.IP++
-			class := vm.Stack[vm.StackTop-1].class
+			class := vm.Stack[vm.StackTop-1].asClass()
 			if class == nil {
 				return InterpretRuntimeError
 			}
@@ -281,7 +298,7 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP += 3
 			slot := vm.handlers[i].stackTop
-			if slot <= floor || slot >= vm.StackTop || vm.Stack[slot-1].kind != numberKind {
+			if slot <= frame.floor || slot >= vm.StackTop || vm.Stack[slot-1].kind != numberKind {
 				return InterpretRuntimeError
 			}
 			if limit == 0 || vm.Stack[slot-1].number < float64(limit) {
@@ -295,7 +312,7 @@ func (vm *VM) run() InterpretResult {
 				}
 			}
 			vm.handlers = kept
-			if !vm.propagate(vm.Stack[slot].instance) {
+			if !vm.propagate(vm.Stack[slot].asInstance()) {
 				return InterpretRuntimeError
 			}
 		case OpCommitRetry:
@@ -308,9 +325,9 @@ func (vm *VM) run() InterpretResult {
 				return InterpretRuntimeError
 			}
 			value := vm.pop()
-			if value.kind != instanceKind || value.instance == nil || value.instance.failure == nil {
+			if value.kind != instanceKind || value.asInstance() == nil || value.asInstance().failure == nil {
 				errorMessage = "Can only raise an exception instance."
-			} else if !vm.propagate(value.instance) {
+			} else if !vm.propagate(value.asInstance()) {
 				return InterpretRuntimeError
 			}
 		case OpConstant, OpConstantLong:
@@ -325,7 +342,7 @@ func (vm *VM) run() InterpretResult {
 			vm.IP += operandBytes
 			constant := vm.Chunk.Constants.Values[index]
 			if !frame.constantsInterned && constant.kind == stringKind {
-				constant = vm.intern(constant.object.text, false)
+				constant = vm.intern(constant.asString().text, false)
 			}
 			vm.push(constant)
 		case OpClass, OpClassLong:
@@ -339,13 +356,13 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP += width
 			name := vm.Chunk.Constants.Values[index]
-			if name.kind != stringKind || name.object == nil {
+			if name.kind != stringKind || name.asString() == nil {
 				return InterpretRuntimeError
 			}
 			if !frame.constantsInterned {
-				name = vm.intern(name.object.text, false)
+				name = vm.intern(name.asString().text, false)
 			}
-			vm.push(ClassValue(name.object))
+			vm.push(ClassValue(name.asString()))
 		case OpDelegate, OpDelegateLong:
 			width := 1
 			if instruction == OpDelegateLong {
@@ -359,32 +376,32 @@ func (vm *VM) run() InterpretResult {
 			spec := vm.Chunk.delegates[index]
 			target := vm.pop()
 			outer := vm.Stack[vm.StackTop-1]
-			if outer.kind != classKind || outer.class == nil {
+			if outer.kind != classKind || outer.asClass() == nil {
 				return InterpretRuntimeError
 			}
-			if target.kind != classKind || target.class == nil {
+			if target.kind != classKind || target.asClass() == nil {
 				errorMessage = fmt.Sprintf("Delegate type '%s' must be a class.", spec.typeName)
 				break
 			}
-			if target.class == outer.class {
-				errorMessage = outer.class.name.text + " cannot delegate to itself."
+			if target.asClass() == outer.asClass() {
+				errorMessage = outer.asClass().name.text + " cannot delegate to itself."
 				break
 			}
 			for _, name := range spec.methods {
-				r := target.class.resolve(name)
+				r := target.asClass().resolve(name)
 				if r.depth < 0 {
-					errorMessage = fmt.Sprintf("%s forwards %s to %s, but %s has no method %s.", outer.class.name.text, name, spec.field, spec.typeName, name)
+					errorMessage = fmt.Sprintf("%s forwards %s to %s, but %s has no method %s.", outer.asClass().name.text, name, spec.field, spec.typeName, name)
 					break
 				}
 			}
 			if errorMessage == "" {
-				outer.class.delegates = append(outer.class.delegates, classDelegate{delegateSpec: spec, class: target.class})
+				outer.asClass().delegates = append(outer.asClass().delegates, classDelegate{delegateSpec: spec, class: target.asClass()})
 			}
 		case OpEndClass:
 			if available < 1 || vm.Stack[vm.StackTop-1].kind != classKind {
 				return InterpretRuntimeError
 			}
-			class := vm.Stack[vm.StackTop-1].class
+			class := vm.Stack[vm.StackTop-1].asClass()
 			class.resolutions = make(map[string]methodResolution)
 			if vm.lintDelegates && len(class.delegates) > 0 {
 				for _, name := range class.methodNames() {
@@ -408,11 +425,11 @@ func (vm *VM) run() InterpretResult {
 				}
 				vm.IP += width
 				name = vm.Chunk.Constants.Values[index]
-				if name.kind != stringKind || name.object == nil {
+				if name.kind != stringKind || name.asString() == nil {
 					return InterpretRuntimeError
 				}
 				if !frame.constantsInterned {
-					name = vm.intern(name.object.text, false)
+					name = vm.intern(name.asString().text, false)
 				}
 			}
 			if instruction == OpMethod || instruction == OpMethodLong {
@@ -420,11 +437,11 @@ func (vm *VM) run() InterpretResult {
 					return InterpretRuntimeError
 				}
 				class, method := vm.Stack[vm.StackTop-2], vm.Stack[vm.StackTop-1]
-				if class.kind != classKind || class.class == nil || method.kind != functionKind || method.function == nil {
+				if class.kind != classKind || class.asClass() == nil || method.kind != functionKind || method.asFunction() == nil {
 					return InterpretRuntimeError
 				}
-				class.class.methods.set(name, method, name.object.hash)
-				vm.pop()
+				class.asClass().methods.set(name, method, name.asString().hash)
+				vm.drop()
 				break
 			}
 			count, ok := vm.Chunk.readOperand(vm.IP, 1)
@@ -440,12 +457,12 @@ func (vm *VM) run() InterpretResult {
 			if indexed {
 				name = vm.Stack[slot+1]
 				// Remove the key, leaving the receiver followed by arguments.
-				copy(vm.Stack[slot+1:], vm.Stack[slot+2:])
-				vm.pop()
+				copy(vm.Stack[slot+1:], vm.Stack[slot+2:vm.StackTop])
+				vm.drop()
 			}
 			if indexed && vm.Stack[slot].kind == hashMapKind {
 				var callee Value
-				callee, errorMessage = vm.Stack[slot].hashMap.get(name)
+				callee, errorMessage = vm.Stack[slot].asHashMap().get(name)
 				if errorMessage != "" && name.mapKeyError() == "" {
 					vm.failureKind = "KeyError"
 				}
@@ -454,7 +471,7 @@ func (vm *VM) run() InterpretResult {
 					errorMessage = vm.callValue(callee, count, slot)
 				}
 			} else if indexed && vm.Stack[slot].kind == listKind {
-				list := vm.Stack[slot].list
+				list := vm.Stack[slot].asList()
 				var index int
 				if index, errorMessage = list.index(name, false); errorMessage == "" {
 					vm.Stack[slot] = list.items[index]
@@ -472,7 +489,12 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP++
 			slot := vm.StackTop - count - 1
-			errorMessage = vm.callValue(vm.Stack[slot], count, slot)
+			// Direct functions cannot recurse through forwarding dispatch.
+			if fn := vm.Stack[slot].asFunction(); fn != nil {
+				errorMessage = vm.callFunction(fn, count, slot)
+			} else {
+				errorMessage = vm.callValue(vm.Stack[slot], count, slot)
+			}
 		case OpGetProperty, OpGetPropertyLong, OpSetProperty, OpSetPropertyLong, OpGetIndex, OpSetIndex:
 			set := instruction == OpSetProperty || instruction == OpSetPropertyLong || instruction == OpSetIndex
 			indexed := instruction == OpGetIndex || instruction == OpSetIndex
@@ -502,15 +524,15 @@ func (vm *VM) run() InterpretResult {
 				}
 				vm.IP += width
 				name = vm.Chunk.Constants.Values[index]
-				if name.kind != stringKind || name.object == nil {
+				if name.kind != stringKind || name.asString() == nil {
 					return InterpretRuntimeError
 				}
 				if !frame.constantsInterned {
-					name = vm.intern(name.object.text, false)
+					name = vm.intern(name.asString().text, false)
 				}
 			}
 			if indexed && receiver.kind == listKind {
-				list := receiver.list
+				list := receiver.asList()
 				var index int
 				if index, errorMessage = list.index(name, false); errorMessage != "" {
 					vm.failureKind = "IndexError"
@@ -526,11 +548,10 @@ func (vm *VM) run() InterpretResult {
 				} else {
 					result = list.items[index]
 					if result.kind == stringKind {
-						result = vm.intern(result.object.text, false)
+						result = vm.intern(result.asString().text, false)
 					}
 				}
-				vm.truncateStack(slot)
-				vm.push(result)
+				vm.replaceOperands(slot, result)
 				break
 			}
 			if indexed && receiver.kind == hashMapKind {
@@ -540,11 +561,11 @@ func (vm *VM) run() InterpretResult {
 						break
 					}
 					result = vm.Stack[vm.StackTop-1]
-					if receiver.hashMap.entries.set(name, result, hashKey(name)) {
-						receiver.hashMap.size++
+					if receiver.asHashMap().entries.set(name, result, hashKey(name)) {
+						receiver.asHashMap().size++
 					}
 				} else {
-					result, errorMessage = receiver.hashMap.get(name)
+					result, errorMessage = receiver.asHashMap().get(name)
 					if errorMessage != "" {
 						if name.mapKeyError() == "" {
 							vm.failureKind = "KeyError"
@@ -552,11 +573,10 @@ func (vm *VM) run() InterpretResult {
 						break
 					}
 					if result.kind == stringKind {
-						result = vm.intern(result.object.text, false)
+						result = vm.intern(result.asString().text, false)
 					}
 				}
-				vm.truncateStack(slot)
-				vm.push(result)
+				vm.replaceOperands(slot, result)
 				break
 			}
 			if receiver.kind != instanceKind {
@@ -573,12 +593,21 @@ func (vm *VM) run() InterpretResult {
 			var result Value
 			if set {
 				result = vm.Stack[vm.StackTop-1]
-				errorMessage = receiver.instance.setField(name, result)
+				errorMessage = receiver.asInstance().setField(name, result)
 				if errorMessage != "" {
 					break
 				}
 			} else {
-				result, errorMessage = receiver.instance.getProperty(name)
+				instance := receiver.asInstance()
+				hint := &vm.fieldHints[vm.IP%len(vm.fieldHints)]
+				// Validate the name on every hit: deletion, a different layout,
+				// or another chunk sharing this offset can change the slot.
+				if instance.failure == nil && instance.fields.slots[*hint].name == name.asString() {
+					result = instance.fields.slots[*hint].value
+				} else {
+					*hint ^= 1
+					result, errorMessage = instance.getProperty(name)
+				}
 				if errorMessage != "" {
 					vm.failureKind = "PropertyError"
 					break
@@ -586,11 +615,10 @@ func (vm *VM) run() InterpretResult {
 				if result.kind == stringKind {
 					// Caller-owned instances may contain noncanonical strings.
 					// Intern before publication, keeping the receiver rooted.
-					result = vm.intern(result.object.text, false)
+					result = vm.intern(result.asString().text, false)
 				}
 			}
-			vm.truncateStack(slot)
-			vm.push(result)
+			vm.replaceOperands(slot, result)
 		case OpGetGlobal, OpSetGlobal, OpDefineGlobal:
 			id, ok := vm.Chunk.readOperand(vm.IP, 3)
 			if !ok || vm.Chunk.globals != &vm.globals || id >= len(vm.globals.bindings) {
@@ -615,7 +643,7 @@ func (vm *VM) run() InterpretResult {
 				}
 				if instruction == OpDefineGlobal {
 					binding.value = vm.pop()
-					binding.exception = binding.value.kind == classKind && binding.value.class.exception && binding.name == binding.value.class.name.text
+					binding.exception = binding.value.kind == classKind && binding.value.asClass().exception && binding.name == binding.value.asClass().name.text
 					binding.defined = true
 				} else {
 					value := vm.Stack[vm.StackTop-1]
@@ -638,6 +666,11 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP += operandBytes
 			if instruction == OpGetLocal || instruction == OpGetLocalLong {
+				// Fuse a numeric load and binary operation without changing the
+				// instruction stream used by tracing or the error path.
+				if !vm.TraceExecution && vm.Stack[slot].kind == numberKind && vm.fuseNumeric(frame.base, slot) {
+					continue
+				}
 				vm.push(vm.Stack[slot])
 			} else {
 				if available == 0 {
@@ -694,6 +727,11 @@ func (vm *VM) run() InterpretResult {
 					return InterpretRuntimeError
 				}
 				vm.IP -= distance
+				if vm.Chunk.loops != nil && !vm.TraceExecution && frame.constantsInterned {
+					if loop := vm.Chunk.loops[vm.IP]; loop != nil {
+						vm.IP = loop(vm.Stack[frame.base:vm.StackTop])
+					}
+				}
 				continue
 			}
 			if distance >= len(vm.Chunk.Code)-vm.IP {
@@ -716,7 +754,7 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP += 4
 			list := &ObjList{items: make([]Value, count), item: vm.Chunk.typeChecks[index].typ}
-			copy(list.items, vm.Stack[vm.StackTop-count:])
+			copy(list.items, vm.Stack[vm.StackTop-count:vm.StackTop])
 			for _, item := range list.items {
 				if !vm.matches(list.item, item) {
 					errorMessage = listItemMessage(list.item, valueTypeName(item))
@@ -727,7 +765,7 @@ func (vm *VM) run() InterpretResult {
 				break
 			}
 			vm.truncateStack(vm.StackTop - count)
-			vm.push(Value{kind: listKind, list: list})
+			vm.push(Value{kind: listKind, ref: list})
 		case OpForEach:
 			// The loop keeps the list, the next position and the item in three
 			// adjacent locals.
@@ -742,7 +780,7 @@ func (vm *VM) run() InterpretResult {
 				errorMessage = "Can only loop over a list."
 				break
 			}
-			items := vm.Stack[slot].list.items
+			items := vm.Stack[slot].asList().items
 			position := int(vm.Stack[slot+1].number)
 			if position >= len(items) {
 				vm.IP += distance
@@ -767,11 +805,11 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP += 3
 			message := vm.Chunk.Constants.Values[index]
-			if message.kind != stringKind || message.object == nil {
+			if message.kind != stringKind || message.asString() == nil {
 				return InterpretRuntimeError
 			}
 			if instruction == OpContract {
-				contract = message.object.text
+				contract = message.asString().text
 				continue
 			}
 			if available < 1 {
@@ -779,7 +817,7 @@ func (vm *VM) run() InterpretResult {
 			}
 			if vm.pop().isFalsey() {
 				vm.failureKind = "AssertionError"
-				errorMessage = message.object.text
+				errorMessage = message.asString().text
 			}
 		case OpEndCapture:
 			contract = ""
@@ -805,46 +843,38 @@ func (vm *VM) run() InterpretResult {
 			if available < 1 {
 				return InterpretRuntimeError
 			}
-			result, message := unaryOperation(instruction, vm.pop())
-			if message != "" {
-				errorMessage = message
-				break
+			errorMessage = unaryOperation(instruction, &vm.Stack[vm.StackTop-1])
+			if errorMessage != "" {
+				vm.drop()
 			}
-			vm.push(result)
 		case OpEqual, OpNotEqual, OpAdd, OpSubtract, OpMultiply, OpDivide, OpLess, OpGreater, OpLessEqual, OpGreaterEqual:
 			if available < 2 {
 				return InterpretRuntimeError
 			}
 			// Keep both operands rooted while concatenation can collect.
-			right := vm.Stack[vm.StackTop-1]
-			left := vm.Stack[vm.StackTop-2]
+			right := &vm.Stack[vm.StackTop-1]
+			left := &vm.Stack[vm.StackTop-2]
 			if instruction == OpAdd && left.kind == stringKind && right.kind == stringKind {
-				result := vm.intern(left.object.text+right.object.text, false)
-				vm.pop()
-				vm.pop()
-				vm.push(result)
-				continue
+				*left = vm.concatenate(left.asString(), right.asString())
+			} else {
+				errorMessage = binaryOperation(instruction, left, right)
 			}
-			vm.pop()
-			vm.pop()
-			result, message := binaryOperation(instruction, left, right)
-			if message != "" {
-				errorMessage = message
-				break
+			vm.drop()
+			if errorMessage != "" {
+				vm.drop()
 			}
-			vm.push(result)
 		case OpCheckReturn, OpReturn:
 			if available < 1 {
 				return InterpretRuntimeError
 			}
 			if frame.function != nil {
 				if frame.function.initializer {
-					errorMessage = vm.Stack[frame.base].instance.checkInitialized()
+					errorMessage = vm.Stack[frame.base].asInstance().checkInitialized()
 					if errorMessage != "" {
 						break
 					}
 				}
-				if result := vm.Stack[vm.StackTop-1]; !vm.matches(frame.function.result, result) {
+				if result := vm.Stack[vm.StackTop-1]; frame.function.result.known() && !vm.matches(frame.function.result, result) {
 					errorMessage = returnMessage(frame.function.name.text, frame.function.result, valueTypeName(result))
 					break
 				}
@@ -864,29 +894,28 @@ func (vm *VM) run() InterpretResult {
 			if frame.function == nil || available < 1 {
 				return InterpretRuntimeError
 			}
-			value := vm.pop()
+			vm.replaceOperands(frame.base, vm.Stack[vm.StackTop-1])
 			vm.handlers = vm.handlers[:frame.handlerBase]
-			vm.truncateStack(frame.base)
 			vm.frames[len(vm.frames)-1] = callFrame{}
 			vm.frames = vm.frames[:len(vm.frames)-1]
-			caller := vm.frames[len(vm.frames)-1]
+			caller := &vm.frames[len(vm.frames)-1]
 			vm.Chunk, vm.IP = caller.chunk, caller.ip
 			if last := len(vm.handlers) - 1; last >= 0 && vm.handlers[last].resuming && vm.handlers[last].frames == len(vm.frames) {
 				vm.handlers = vm.handlers[:last]
-				if !vm.propagate(vm.pop().instance) {
+				vm.drop() // Ignore release's result and resume the saved failure.
+				if !vm.propagate(vm.pop().asInstance()) {
 					return InterpretRuntimeError
 				}
-				continue
 			}
-			vm.push(value)
 			continue
 		case OpPrint, OpPop:
 			if available < 1 {
 				return InterpretRuntimeError
 			}
-			value := vm.pop()
-			if instruction != OpPop {
-				PrintValue(value)
+			if instruction == OpPop {
+				vm.drop()
+			} else {
+				PrintValue(vm.pop())
 				fmt.Println()
 			}
 		case OpHalt:
@@ -902,13 +931,13 @@ func (vm *VM) run() InterpretResult {
 				vm.hadViolation = true
 				info := &exceptionInfo{fatal: true, message: "Contract violation: " + contract + ". " + errorMessage}
 				contract = ""
-				if !vm.propagate(&ObjInstance{class: ClassValue(StringValue("ContractViolation").object).class, failure: info}) {
+				if !vm.propagate(&ObjInstance{class: ClassValue(StringValue("ContractViolation").asString()).asClass(), failure: info}) {
 					return InterpretRuntimeError
 				}
 				continue
 			}
 			id, ok := vm.globals.intern(vm.failureKind)
-			if !ok || !vm.propagate(&ObjInstance{class: vm.globals.bindings[id].value.class, failure: &exceptionInfo{message: errorMessage}}) {
+			if !ok || !vm.propagate(&ObjInstance{class: vm.globals.bindings[id].value.asClass(), failure: &exceptionInfo{message: errorMessage}}) {
 				return InterpretRuntimeError
 			}
 		}
@@ -919,47 +948,56 @@ func (vm *VM) run() InterpretResult {
 // unaryOperation and binaryOperation are shared by the VM and constant
 // folding, so a constant gets the same value or error it would at runtime.
 // The caller handles string concatenation, which allocates.
-func unaryOperation(instruction byte, operand Value) (Value, string) {
+func unaryOperation(instruction byte, operand *Value) string {
 	if instruction == OpNot {
-		return BoolValue(operand.isFalsey()), ""
+		*operand = BoolValue(operand.isFalsey())
+		return ""
 	}
 	if operand.kind != numberKind {
-		return Value{}, "Operand must be a number."
+		return "Operand must be a number."
 	}
-	return NumberValue(-operand.number), ""
+	operand.number = -operand.number
+	return ""
 }
 
-func binaryOperation(instruction byte, left, right Value) (Value, string) {
-	switch instruction {
-	case OpEqual:
-		return BoolValue(valuesEqual(left, right, nil)), ""
-	case OpNotEqual:
-		return BoolValue(!valuesEqual(left, right, nil)), ""
+func binaryOperation(instruction byte, left, right *Value) string {
+	if instruction == OpEqual || instruction == OpNotEqual {
+		equal := valuesEqual(*left, *right, nil)
+		if instruction == OpNotEqual {
+			equal = !equal
+		}
+		*left = BoolValue(equal)
+		return ""
 	}
 	if left.kind != numberKind || right.kind != numberKind {
 		if instruction == OpAdd {
-			return Value{}, "Operands must be two numbers or two strings."
+			return "Operands must be two numbers or two strings."
 		}
-		return Value{}, "Operands must be numbers."
+		return "Operands must be numbers."
 	}
-	a, b := left.number, right.number
+	numericOperation(instruction, left, right.number)
+	return ""
+}
+
+func numericOperation(instruction byte, left *Value, b float64) {
+	a := left.number
 	switch instruction {
 	case OpAdd:
-		return NumberValue(a + b), ""
+		left.number = a + b
 	case OpSubtract:
-		return NumberValue(a - b), ""
+		left.number = a - b
 	case OpMultiply:
-		return NumberValue(a * b), ""
+		left.number = a * b
 	case OpDivide:
-		return NumberValue(a / b), ""
+		left.number = a / b
 	case OpLess:
-		return BoolValue(a < b), ""
+		*left = BoolValue(a < b)
 	case OpGreater:
-		return BoolValue(a > b), ""
+		*left = BoolValue(a > b)
 	case OpLessEqual:
-		return BoolValue(a <= b), ""
+		*left = BoolValue(a <= b)
 	default:
-		return BoolValue(a >= b), ""
+		*left = BoolValue(a >= b)
 	}
 }
 
@@ -976,7 +1014,7 @@ func (vm *VM) callFunction(function *ObjFunction, count, slot int) string {
 		if argument := vm.Stack[slot+1+i]; !vm.matches(param.typ, argument) {
 			name := function.name.text
 			if function.initializer {
-				name = vm.Stack[slot].instance.class.name.text
+				name = vm.Stack[slot].asInstance().class.name.text
 			}
 			return argumentMessage(name, param, valueTypeName(argument))
 		}
@@ -987,7 +1025,7 @@ func (vm *VM) callFunction(function *ObjFunction, count, slot int) string {
 	}
 	vm.frames[len(vm.frames)-1].ip = vm.IP
 	vm.frames = append(vm.frames, callFrame{
-		function: function, chunk: &function.chunk, base: slot,
+		function: function, chunk: &function.chunk, base: slot, floor: slot + count + 1,
 		handlerBase: len(vm.handlers), constantsInterned: function.chunk.globals == &vm.globals,
 	})
 	vm.Chunk, vm.IP = &function.chunk, 0
@@ -1006,53 +1044,56 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 	var result Value
 	switch callee.kind {
 	case functionKind:
-		return vm.callFunction(callee.function, count, slot)
+		return vm.callFunction(callee.asFunction(), count, slot)
 	case boundMethodKind:
-		if callee.boundMethod == nil || callee.boundMethod.receiver == nil {
+		method := callee.asBoundMethod()
+		if method == nil || method.receiver == nil {
 			return "Invalid bound method."
 		}
-		vm.Stack[slot] = Value{kind: instanceKind, instance: callee.boundMethod.receiver}
-		if callee.boundMethod.forwardName != "" {
-			return vm.invoke(StringValue(callee.boundMethod.forwardName), count, slot)
+		vm.Stack[slot] = Value{kind: instanceKind, ref: method.receiver}
+		if method.forwardName != "" {
+			return vm.invoke(StringValue(method.forwardName), count, slot)
 		}
-		return vm.callFunction(callee.boundMethod.method, count, slot)
+		return vm.callFunction(method.method, count, slot)
 	case classKind:
-		if callee.class == nil {
+		class := callee.asClass()
+		if class == nil {
 			return "Invalid class."
 		}
-		result = Value{kind: instanceKind, instance: &ObjInstance{class: callee.class}}
+		instance := &ObjInstance{class: class}
+		result = Value{kind: instanceKind, ref: instance}
 		vm.Stack[slot] = result
-		if callee.class.exception {
-			info := &exceptionInfo{message: callee.class.name.text}
-			result.instance.failure = info
-			if callee.class.shortException {
+		if class.exception {
+			info := &exceptionInfo{message: class.name.text}
+			instance.failure = info
+			if class.shortException {
 				if count < 1 || count > 2 || vm.Stack[slot+1].kind != stringKind {
 					return "Expected an exception message and optional cause."
 				}
-				info.message = vm.Stack[slot+1].object.text
+				info.message = vm.Stack[slot+1].asString().text
 				if count == 2 {
 					cause := vm.Stack[slot+2]
-					if cause.kind != instanceKind || cause.instance.failure == nil {
+					if cause.kind != instanceKind || cause.asInstance().failure == nil {
 						return "Cause must be an exception."
 					}
-					info.cause = cause.instance
-					cause.instance.failure.usedAsCause = true
+					info.cause = cause.asInstance()
+					cause.asInstance().failure.usedAsCause = true
 				}
 				break
 			}
 		}
 		// Table keys compare string contents, so this lookup needs neither a
 		// VM allocation nor a permanently rooted canonical "init" string.
-		if initializer, ok := callee.class.methods.Get(StringValue("init")); ok {
+		if initializer, ok := class.methods.Get(StringValue("init")); ok {
 			if initializer.kind != functionKind {
 				return "Invalid initializer."
 			}
-			return vm.callFunction(initializer.function, count, slot)
+			return vm.callFunction(initializer.asFunction(), count, slot)
 		}
 		if count != 0 {
 			return fmt.Sprintf("Expected 0 arguments but got %d.", count)
 		}
-		if message := result.instance.checkInitialized(); message != "" {
+		if message := instance.checkInitialized(); message != "" {
 			return message
 		}
 	case nativeKind:
@@ -1065,14 +1106,14 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 				return fmt.Sprintf("Expected %d arguments but got %d.", expected, count)
 			}
 			if callee.native == hashMapNative {
-				result = Value{kind: hashMapKind, hashMap: &ObjHashMap{}}
+				result = Value{kind: hashMapKind, ref: &ObjHashMap{}}
 			} else {
 				value := vm.Stack[slot+1]
 				switch value.kind {
 				case hashMapKind:
-					result = NumberValue(float64(value.hashMap.size))
+					result = NumberValue(float64(value.asHashMap().size))
 				case listKind:
-					result = NumberValue(float64(len(value.list.items)))
+					result = NumberValue(float64(len(value.asList().items)))
 				default:
 					return "Argument to len must be a list or a HashMap."
 				}
@@ -1092,8 +1133,7 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 			if result, message = vm.callListNative(callee.native, count, slot); message != "" {
 				return message
 			}
-			vm.truncateStack(slot)
-			vm.push(result)
+			vm.replaceOperands(slot, result)
 			return ""
 		}
 		if callee.native != hasFieldNative && callee.native != deleteNative && callee.native != hasNative {
@@ -1112,11 +1152,11 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 			}
 			found := false
 			if callee.native == hasNative {
-				_, found = receiver.hashMap.entries.Get(name)
+				_, found = receiver.asHashMap().entries.Get(name)
 			} else {
-				found = receiver.hashMap.entries.Delete(name)
+				found = receiver.asHashMap().entries.Delete(name)
 				if found {
-					receiver.hashMap.size--
+					receiver.asHashMap().size--
 				}
 			}
 			result = BoolValue(found)
@@ -1132,25 +1172,24 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 			return "Field name must be a string."
 		}
 		found := false
-		if receiver.instance.failure != nil && diagnosticField(name.object.text) {
+		if receiver.asInstance().failure != nil && diagnosticField(name.asString().text) {
 			if callee.native == deleteNative {
 				return "Exception properties are read-only."
 			}
 			found = true
 		} else if callee.native == hasFieldNative {
-			_, found = receiver.instance.fields.Get(name)
+			_, found = receiver.asInstance().fields.Get(name)
 		} else {
-			if receiver.instance.class.delegateField(name.object.text) != nil {
-				return fmt.Sprintf("Cannot delete delegate field '%s'.", name.object.text)
+			if receiver.asInstance().class.delegateField(name.asString().text) != nil {
+				return fmt.Sprintf("Cannot delete delegate field '%s'.", name.asString().text)
 			}
-			found = receiver.instance.fields.Delete(name)
+			found = receiver.asInstance().fields.Delete(name)
 		}
 		result = BoolValue(found)
 	default:
 		return "Can only call functions and classes."
 	}
-	vm.truncateStack(slot)
-	vm.push(result)
+	vm.replaceOperands(slot, result)
 	return ""
 }
 
@@ -1164,7 +1203,7 @@ func (vm *VM) callListNative(native nativeFunction, count, slot int) (Value, str
 	if vm.Stack[slot+1].kind != listKind {
 		return Value{}, "First argument to " + name + " must be a list."
 	}
-	list := vm.Stack[slot+1].list
+	list := vm.Stack[slot+1].asList()
 	switch native {
 	case pushNative:
 		value := vm.Stack[slot+2]
@@ -1219,22 +1258,22 @@ func (vm *VM) invoke(name Value, count, slot int) string {
 	}
 	for {
 		// Fields shadow methods, including nil and other noncallable fields.
-		if field, found := receiver.instance.fields.Get(name); found {
+		if field, found := receiver.asInstance().fields.Get(name); found {
 			vm.Stack[slot] = field
 			return vm.callValue(field, count, slot)
 		}
-		if method, found := receiver.instance.class.methods.Get(name); found {
+		if method, found := receiver.asInstance().class.methods.Get(name); found {
 			if method.kind != functionKind {
 				return "Invalid method."
 			}
-			return vm.callFunction(method.function, count, slot)
+			return vm.callFunction(method.asFunction(), count, slot)
 		}
-		part, message := receiver.instance.forwardingTarget(name)
+		part, message := receiver.asInstance().forwardingTarget(name)
 		if message != "" {
 			vm.failureKind = "PropertyError"
 			return message
 		}
-		receiver = Value{kind: instanceKind, instance: part}
+		receiver = Value{kind: instanceKind, ref: part}
 		vm.Stack[slot] = receiver
 	}
 }

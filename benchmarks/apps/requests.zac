@@ -1,0 +1,28 @@
+// Aggregate 12,000 parsed HTTP log records by route, skipping health checks.
+class Route {
+  init() { this.count = 0; this.errors = 0; this.elapsed = 0; }
+  observe(status, ms) {
+    this.count = this.count + 1;
+    this.elapsed = this.elapsed + ms;
+    if (status >= 500) this.errors = this.errors + 1;
+  }
+  mean() { return this.elapsed / this.count; }
+}
+
+var batch = [
+  ["/search", 200, 40], ["/cart", 200, 12], ["/search", 503, 240],
+  ["/health", 200, 1], ["/search", 200, 20], ["/cart", 404, 8]
+];
+var routes = HashMap();
+for (var i = 0; i < 2000; i = i + 1) {
+  for (var event in batch) {
+    var path = event[0];
+    if (path == "/health") next;
+    if (!has(routes, path)) routes[path] = Route();
+    routes[path].observe(event[1], event[2]);
+  }
+}
+assert len(routes) == 2;
+assert routes["/search"].count == 6000 and routes["/cart"].count == 4000;
+assert routes["/search"].errors == 2000 and routes["/cart"].errors == 0;
+assert routes["/search"].mean() == 100 and routes["/cart"].mean() == 10;

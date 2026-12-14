@@ -50,16 +50,20 @@ Add a regression case whenever a language feature or bug fix changes what a prog
 
 ## Performance and production readiness
 
-Zacscript is not ready for production use yet: programs cannot read input, format numbers as text or import other files, and the interpreter runs 5–12 times slower than CPython. The [production readiness review](docs/production-review.md) compares it with Python, Ruby, Go and Rust. [Performance](docs/performance.md) explains why the VM is slow, mainly its 72-byte `Value`, and lists the fixes in order of payoff.
+Zacscript is not ready for production use yet: programs cannot read input, format numbers as text or import other files. The [production readiness review](docs/production-review.md) compares the original VM with Python, Ruby, Go and Rust. The VM now uses [32-byte values](docs/adr/0021-compact-runtime-values.md) on amd64 and [guarded execution](docs/adr/0022-guarded-execution.md) for common operations. See [performance measurements](docs/performance.md).
 
-Measure performance changes with the program benchmarks and compare 10 runs of each version with `benchstat`:
+For numeric scripts, `go run . -emit-go benchmarks/micro/loop.zac` prints standalone Go source. The [experimental Go compiler](docs/aot.md) supports only a subset of Zacscript. Normal scripts still run on the VM.
+
+Check benchmark answers or compare the working tree with a local Git revision without switching branches:
 
 ```sh
-go test -run '^$' -bench '^BenchmarkPrograms$' -benchmem -count=10 > new.txt
-go run golang.org/x/perf/cmd/benchstat@latest old.txt new.txt
+benchmarks/run.sh check
+benchmarks/run.sh compare HEAD
+benchmarks/run.sh resources  # Python 3, Linux and GNU time
+benchmarks/run.sh dashboard  # open benchmarks/results/dashboard.html
 ```
 
-[Benchmarking](docs/benchmarking.md) covers the suite, the recorded baseline, cross-language comparisons and the Are We Fast Yet ports.
+The [benchmark guide](docs/benchmarking.md) covers application workloads, startup, peak memory, GC latency, saving performance history and comparing command-line performance with Python and Ruby.
 
 ## End-to-end smoke test
 

@@ -1,6 +1,40 @@
 # Performance
 
-**Zacscript is slow mainly because every value is a 72-byte struct, and the VM copies values on and off its stack several times per instruction.** Shrinking the value to 24 bytes and tuning the stack should make loops about 10× faster, past CPython, without changing the language. Compiling closures instead of dispatching through a `switch` could reach Lua 5.4's speed. Getting close to Go or Java needs machine code, and compiling Zacscript to Go source is the practical way to get it.
+**The VM now uses a 32-byte `Value` on amd64 and evaluates arithmetic in place.** To measure the combined change from `f782abe`, run `BENCHTIME=250ms benchmarks/run.sh compare f782abe all`. The [runner](benchmarking.md) applies the same current harness and inputs to both builds. This includes three application workloads and stricter string checks that the earlier experiments lacked.
+
+## Historical measurements cover three intermediate builds
+
+The [archived samples](../benchmarks/history/stages) reproduce the calculations for [compact values](adr/0021-compact-runtime-values.md), stack reuse and guarded execution. We did not preserve the exact intermediate source revisions or harnesses. Treat the figures as observations from separate experiments. They cannot establish individual contributions, and adding or multiplying their percentages would misrepresent the combined result.
+
+### Guarded execution experiment: 37.6% lower geometric mean time
+
+[ADR 0022](adr/0022-guarded-execution.md) covers call and field optimizations, incremental string hashing, specialized instructions and Go closures for numeric loops. The table compares the default VM before and after these changes, **excluding Go source generation**. We alternated the two test binaries on the same Linux amd64 machine (Go 1.27.4), ten samples per program at `-benchtime=250ms`. [BenchmarkPrograms](benchmarking.md) measures execution only. Times are medians.
+
+| Program | Stack optimization (ms) | Guarded execution (ms) | Time saved |
+|---|---:|---:|---:|
+| calls | 3.016 | 2.355 | 22% |
+| lists | 26.19 | 25.40 | Inconclusive |
+| loop | 10.351 | 2.048 | 80% |
+| maps | 11.63 | 10.97 | Within spread |
+| objects | 17.05 | 12.69 | 26% |
+| strings | 6.221 | 1.576 | 75% |
+| awfy/list | 5.743 | 4.692 | 18% |
+| awfy/sieve | 3.416 | 2.818 | 18% |
+| awfy/towers | 14.48 | 11.51 | 21% |
+
+The object benchmark allocated 2.44 MiB per run instead of 13.12 MiB. All seven reported time reductions had p < 0.001 in `benchstat`. Lists had p = 0.315. The 5.7% map reduction (p = 0.035) was smaller than the 10–17% spread.
+
+Measure the [experimental Go emitter](aot.md) separately with `benchmarks/compare/run.sh loop` and `benchmarks/compare/run.sh fib`. These compare full processes including startup but excluding Go generation and build time. The emitter currently supports a numeric subset only.
+
+### Stack reuse experiment: 25% lower loop time
+
+The [VM](../vm.go) grows the stack only when it runs out of slots. Each frame records where its protected arguments end. Arithmetic writes into the left operand, and popping a slot releases its object reference immediately. Both collectors trace only the live stack. Short local and constant indexes now decode in one byte without a loop.
+
+Compared with ADR 0021 alone, the 100,000-iteration loop fell from 14.25 to 10.75 ms, recursive calls from 3.90 to 3.12 ms and maps from 15.31 to 12.16 ms. The geometric mean of execution times across all nine programs fell 14.9%. The string change was smaller than the run-to-run spread. These are alternating runs of the two test binaries on the same Linux amd64 machine with Go 1.27.4, ten samples per program per version at `-benchtime=250ms`, compared with `benchstat`.
+
+## Original performance study
+
+The VM copies values on and off its stack several times per instruction. Shrinking the value to 24 bytes and tuning the stack could make loops about 10× faster without changing the language. Compiling closures instead of dispatching through a `switch` could reach Lua 5.4's speed. Getting close to Go or Java needs machine code, and compiling Zacscript to Go source is the practical way to get it.
 
 All numbers come from a 2-vCPU Linux virtual machine (Intel Xeon 2.6 GHz, Go 1.27.4) at commit `5d2a22a`, December 2026. Runs on that machine vary by 4–11%, so small differences are noise. The models cited below are small Go programs in [`benchmarks/models`](../benchmarks/models), and the cross-language programs are in [`benchmarks/compare`](../benchmarks/compare). [Benchmarking](benchmarking.md) explains how to measure a change.
 

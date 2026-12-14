@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 type Point struct{ x, y int }
@@ -54,6 +55,9 @@ func main() {
 		xs := []string{}
 		for i := 0; i < 20000; i++ {
 			xs = append(xs, s)
+		}
+		if xs[19999] != strings.Repeat("x", 20000) {
+			panic("incorrect concatenation")
 		}
 		fmt.Println(len(xs))
 	}

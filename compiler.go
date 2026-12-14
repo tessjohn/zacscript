@@ -279,11 +279,11 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 	// Publish the function in its enclosing chunk before allocating its name
 	// or body strings, so stress GC sees the entire compiler chain.
 	p.chunk.span = name.sourceSpan
-	if err := p.chunk.WriteConstant(Value{kind: functionKind, function: function}, name.Line); err != nil {
+	if err := p.chunk.WriteConstant(Value{kind: functionKind, ref: function}, name.Line); err != nil {
 		p.errorAt(name, err.Error())
 		return sig
 	}
-	function.name = p.vm.intern(name.Lexeme, true).object
+	function.name = p.vm.intern(name.Lexeme, true).asString()
 	enclosing := p.functionCompiler
 	p.functionCompiler = &functionCompiler{
 		enclosing: enclosing, function: function, chunk: &function.chunk,
@@ -624,26 +624,20 @@ func (p *parser) foldConstant(start int) (Value, string) {
 				ip += distance
 			}
 		case OpNegate, OpNot:
-			result, message := unaryOperation(instruction, stack[top])
-			if message != "" {
+			if message := unaryOperation(instruction, &stack[top]); message != "" {
 				return Value{}, message
 			}
-			stack[top] = result
 		case OpEqual, OpNotEqual, OpAdd, OpSubtract, OpMultiply, OpDivide, OpLess, OpGreater, OpLessEqual, OpGreaterEqual:
-			left, right := stack[top-1], stack[top]
-			var result Value
+			left, right := &stack[top-1], &stack[top]
 			if instruction == OpAdd && left.kind == stringKind && right.kind == stringKind {
 				// Both operands are in the constant pool. Put the result there
 				// too before anything else allocates, so the collector keeps it.
-				result = p.vm.intern(left.object.text+right.object.text, false)
-				p.chunk.AddConstant(result)
-			} else {
-				var message string
-				if result, message = binaryOperation(instruction, left, right); message != "" {
-					return Value{}, message
-				}
+				*left = p.vm.concatenate(left.asString(), right.asString())
+				p.chunk.AddConstant(*left)
+			} else if message := binaryOperation(instruction, left, right); message != "" {
+				return Value{}, message
 			}
-			stack = append(stack[:top-1], result)
+			stack = stack[:top]
 		default:
 			return Value{}, "Constant expression is not supported."
 		}
@@ -768,7 +762,7 @@ func (p *parser) classDeclaration(exception bool) {
 	var delegates []delegateSpec
 	methods := make(map[string]bool)
 	listed := make(map[string]string)
-	shape := &ObjClass{name: StringValue(name.Lexeme).object}
+	shape := &ObjClass{name: StringValue(name.Lexeme).asString()}
 	known := p.function == nil && p.scopeDepth == 0
 	for !p.panicMode && p.current.Type != TokenRightBrace && p.current.Type != TokenEOF {
 		if p.match(TokenDelegate) {
@@ -1081,6 +1075,7 @@ func (p *parser) whileStatement() {
 	p.loopBody(start, keyword)
 	p.patchJump(exit, keyword)
 	p.chunk.Write(OpPop, keyword.Line)
+	p.chunk.compileLoop(start, start, exit)
 }
 
 func (p *parser) forStatement() {
@@ -1149,6 +1144,7 @@ func (p *parser) forStatement() {
 	if exit >= 0 {
 		p.patchJump(exit, keyword)
 		p.chunk.Write(OpPop, keyword.Line)
+		p.chunk.compileLoop(start, loopTarget, exit)
 	}
 }
 

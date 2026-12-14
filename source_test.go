@@ -19,7 +19,7 @@ func TestCompilerSourceSpans(t *testing.T) {
 	if !compile(source, &script, &vm, nil) {
 		t.Fatal("compile failed")
 	}
-	c := &script.Constants.Values[0].function.chunk
+	c := &script.Constants.Values[0].asFunction().chunk
 	if c.source != script.source {
 		t.Fatal("function lost its defining source")
 	}

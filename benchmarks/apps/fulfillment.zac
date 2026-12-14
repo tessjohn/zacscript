@@ -1,0 +1,36 @@
+// Replay 8,000 order events. Duplicate IDs and rejected orders must not debit stock.
+class Warehouse {
+  init() {
+    this.stock = HashMap();
+    this.stock["coffee"] = 5000;
+    this.stock["tea"] = 7000;
+    this.shipped = HashMap();
+    this.rejected = 0;
+  }
+  ship(id, lines) {
+    if (has(this.shipped, id)) return;
+    for (var line in lines) {
+      if (this.stock[line[0]] < line[1]) {
+        this.rejected = this.rejected + 1;
+        return;
+      }
+    }
+    for (var line in lines) this.stock[line[0]] = this.stock[line[0]] - line[1];
+    this.shipped[id] = true;
+  }
+}
+
+var warehouse = Warehouse();
+var bundle = [["coffee", 2], ["tea", 1]];
+var oversold = [["coffee", 1], ["tea", 10000]];
+var refill = [["tea", 2]];
+for (var i = 0; i < 6000; i = i + 3) {
+  warehouse.ship(i, bundle);
+  warehouse.ship(i, bundle);
+  warehouse.ship(i + 1, oversold);
+  warehouse.ship(i + 2, refill);
+}
+assert len(warehouse.shipped) == 4000;
+assert warehouse.rejected == 2000;
+assert warehouse.stock["coffee"] == 1000;
+assert warehouse.stock["tea"] == 1000;

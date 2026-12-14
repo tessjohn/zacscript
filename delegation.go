@@ -84,8 +84,8 @@ func (c *ObjClass) methodNames() []string {
 		}
 		seen[class] = true
 		for _, entry := range class.methods.entries {
-			if entry.state == bucketOccupied && entry.key.object.text != "init" {
-				names[entry.key.object.text] = true
+			if entry.state == bucketOccupied && entry.key.asString().text != "init" {
+				names[entry.key.asString().text] = true
 			}
 		}
 		for _, d := range class.delegates {
@@ -115,7 +115,7 @@ func (d *classDelegate) check(value Value) string {
 	if value.kind != instanceKind {
 		return fmt.Sprintf("Field '%s' expects %s, got %s.", d.field, d.typeName, valueTypeName(value))
 	}
-	class := value.instance.class
+	class := value.asInstance().class
 	if message, ok := d.checked[class]; ok {
 		return message
 	}
@@ -140,14 +140,14 @@ func (d *classDelegate) check(value Value) string {
 
 // Only delegate edges participate: an ordinary back-reference is legal.
 func (instance *ObjInstance) setField(name, value Value) string {
-	if instance.failure != nil && diagnosticField(name.object.text) {
+	if instance.failure != nil && diagnosticField(name.asString().text) {
 		return "Exception properties are read-only."
 	}
-	if d := instance.class.delegateField(name.object.text); d != nil {
+	if d := instance.class.delegateField(name.asString().text); d != nil {
 		if message := d.check(value); message != "" {
 			return message
 		}
-		pending := []*ObjInstance{value.instance}
+		pending := []*ObjInstance{value.asInstance()}
 		seen := make(map[*ObjInstance]bool)
 		for len(pending) > 0 {
 			part := pending[len(pending)-1]
@@ -161,12 +161,12 @@ func (instance *ObjInstance) setField(name, value Value) string {
 			seen[part] = true
 			for _, nested := range part.class.delegates {
 				if v, ok := part.fields.Get(StringValue(nested.field)); ok && v.kind == instanceKind {
-					pending = append(pending, v.instance)
+					pending = append(pending, v.asInstance())
 				}
 			}
 		}
 	}
-	instance.fields.set(name, value, name.object.hash)
+	instance.fields.Set(name, value)
 	return ""
 }
 
@@ -192,7 +192,7 @@ func (c *ObjClass) ambiguity(name string, paths []string) string {
 }
 
 func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string) {
-	c, text := instance.class, name.object.text
+	c, text := instance.class, name.asString().text
 	r := c.resolve(text)
 	if len(r.paths) > 1 {
 		return nil, c.ambiguity(text, r.paths)
@@ -203,7 +203,7 @@ func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string)
 		if !ok {
 			return nil, fmt.Sprintf("%s's %s is not set yet.", c.name.text, d.field)
 		}
-		return part.instance, ""
+		return part.asInstance(), ""
 	}
 	// Hints inspect only direct parts and do not broaden the forwarding surface.
 	for _, d := range c.delegates {
@@ -211,7 +211,7 @@ func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string)
 			return nil, fmt.Sprintf("Undefined property '%s'. %s does not forward %s to %s; add it to the list or use %s.%s().", text, c.name.text, text, d.field, d.field, text)
 		}
 		if part, ok := instance.fields.Get(StringValue(d.field)); ok {
-			if _, exists := part.instance.fields.Get(name); exists {
+			if _, exists := part.asInstance().fields.Get(name); exists {
 				return nil, fmt.Sprintf("Undefined property '%s'. %s forwards only methods to %s; use %s.%s.", text, c.name.text, d.field, d.field, text)
 			}
 		}
@@ -231,20 +231,20 @@ func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string)
 }
 
 func (instance *ObjInstance) getProperty(name Value) (Value, string) {
-	if instance.failure != nil && diagnosticField(name.object.text) {
-		return instance.diagnostic(name.object.text), ""
+	if instance.failure != nil && diagnosticField(name.asString().text) {
+		return instance.diagnostic(name.asString().text), ""
 	}
 	if value, ok := instance.fields.Get(name); ok {
 		return value, ""
 	}
 	if method, ok := instance.class.methods.Get(name); ok {
-		if method.kind != functionKind || method.function == nil {
+		if method.kind != functionKind || method.asFunction() == nil {
 			return Value{}, "Invalid method."
 		}
-		return Value{kind: boundMethodKind, boundMethod: &ObjBoundMethod{receiver: instance, method: method.function}}, ""
+		return Value{kind: boundMethodKind, ref: &ObjBoundMethod{receiver: instance, method: method.asFunction()}}, ""
 	}
 	if _, message := instance.forwardingTarget(name); message != "" {
 		return Value{}, message
 	}
-	return Value{kind: boundMethodKind, boundMethod: &ObjBoundMethod{receiver: instance, forwardName: name.object.text}}, ""
+	return Value{kind: boundMethodKind, ref: &ObjBoundMethod{receiver: instance, forwardName: name.asString().text}}, ""
 }

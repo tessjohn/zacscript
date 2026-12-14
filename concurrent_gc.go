@@ -32,17 +32,16 @@ type concurrentCollector struct {
 	phaseHook func(string)
 }
 
-func (vm *VM) internConcurrent(text string, borrowed bool) Value {
+func (vm *VM) internConcurrent(key ObjString, borrowed bool) Value {
 	c := vm.concurrent
-	key := ObjString{text: text, hash: hashString(text)}
-	size := uint64(len(text)) + uint64(unsafe.Sizeof(ObjString{}))
+	size := uint64(len(key.text)) + uint64(unsafe.Sizeof(ObjString{}))
 	allocation := size + uint64(unsafe.Sizeof(stringNode{}))
 	collected := false
 	for {
 		c.mu.Lock()
 		if entry := vm.strings.lookup(internedStringValue(&key), key.hash); entry != nil {
 			// Publication barrier: protect hits even while sweep is in progress.
-			entry.key.object.marked = c.polarity
+			entry.key.asString().marked = c.polarity
 			value := entry.key
 			c.mu.Unlock()
 			return value
@@ -67,9 +66,9 @@ func (vm *VM) internConcurrent(text string, borrowed bool) Value {
 			collected = true
 			continue
 		}
-		value := vm.strings.intern(text, borrowed)
-		value.object.marked = c.polarity
-		node := &stringNode{object: value.object, next: c.head}
+		value := vm.strings.insertString(key, borrowed)
+		value.asString().marked = c.polarity
+		node := &stringNode{object: value.asString(), next: c.head}
 		c.head = node
 		if c.tail == nil {
 			c.tail = node
@@ -91,7 +90,7 @@ func (vm *VM) startConcurrentGC() {
 	var roots []*ObjString
 	vm.visitRoots(func(value Value) {
 		if value.kind == stringKind {
-			roots = append(roots, value.object)
+			roots = append(roots, value.asString())
 		}
 	})
 	c := vm.concurrent
@@ -134,7 +133,7 @@ func (vm *VM) runConcurrentGC(roots []*ObjString, candidates *stringNode, done c
 		c.mu.Lock()
 		for _, object := range roots[first:min(first+concurrentGCBatch, len(roots))] {
 			if entry := vm.strings.lookup(internedStringValue(object), object.hash); entry != nil {
-				entry.key.object.marked = c.polarity
+				entry.key.asString().marked = c.polarity
 			}
 		}
 		c.mu.Unlock()
@@ -166,7 +165,7 @@ func (vm *VM) runConcurrentGC(roots []*ObjString, candidates *stringNode, done c
 			}
 			// A stable object cursor is independent of bucket rehashing. Check
 			// identity as well as text before removing its canonical entry.
-			if entry := vm.strings.lookup(internedStringValue(object), object.hash); entry != nil && entry.key.object == object {
+			if entry := vm.strings.lookup(internedStringValue(object), object.hash); entry != nil && entry.key.asString() == object {
 				*entry = Entry{state: bucketDeleted}
 				vm.stringBytes -= uint64(len(object.text)) + uint64(unsafe.Sizeof(ObjString{}))
 				c.objects--

@@ -111,7 +111,7 @@ func TestGroupedTableExperiment(t *testing.T) {
 			current.Set(internedStringValue(key), NumberValue(1))
 		}
 		for i, entry := range current.entries {
-			if grouped.entries[i].key != entry.key.object || grouped.entries[i].value != entry.value {
+			if grouped.entries[i].key != entry.key.asString() || grouped.entries[i].value != entry.value {
 				t.Fatalf("bucket %d differs with clustered=%v", i, clustered)
 			}
 		}

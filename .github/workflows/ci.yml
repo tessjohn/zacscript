@@ -21,5 +21,13 @@ jobs:
         run: go vet ./...
       - name: Run language and implementation tests
         run: go test ./... -count=1
+      - name: Check benchmark answers without timing thresholds
+        run: benchmarks/run.sh check
+      - name: Check string benchmark integrity and dashboard workload names
+        run: python3 benchmarks/test_benchmarks.py -v
+      - name: Build the dashboard from archived history
+        run: |
+          benchmarks/run.sh dashboard
+          grep -Fq '5d2a22a' benchmarks/results/dashboard.html
       - name: Check for data races
         run: go test -race ./... -count=1

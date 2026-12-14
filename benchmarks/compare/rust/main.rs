@@ -10,7 +10,14 @@ fn main() {
         "loop" => { let mut t: i64 = 0; let n = black_box(20000000i64); let mut i = 0; while i < n { t += i; i += 1; } println!("{}", t) }
         "map" => { let mut m = HashMap::new(); for i in 0..1000000i64 { m.insert(i, i * 2); } let mut s = 0i64; for i in 0..1000000i64 { s += m[&i]; } println!("{}", s) }
         "objects" => { let mut t = 0i64; for i in 0..2000000i64 { let p = black_box(Box::new(Point { x: i, y: 1 })); t += p.sum(); } println!("{}", t) }
-        "strings" => { let mut s = String::new(); for _ in 0..20000 { s = s + "x"; } let mut xs: Vec<&str> = Vec::new(); for _ in 0..20000 { xs.push(&s); } println!("{}", xs.len()) }
+        "strings" => {
+            let mut s = String::new();
+            for _ in 0..20000 { s = s + "x"; }
+            let mut xs: Vec<&str> = Vec::new();
+            for _ in 0..20000 { xs.push(&s); }
+            assert_eq!(xs[19999], "x".repeat(20000));
+            println!("{}", xs.len());
+        }
         _ => {}
     }
 }

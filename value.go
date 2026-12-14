@@ -38,18 +38,21 @@ const (
 
 // Value carries the runtime type alongside its data. The zero value is nil.
 type Value struct {
-	object      *ObjString
-	class       *ObjClass
-	instance    *ObjInstance
-	function    *ObjFunction
-	boundMethod *ObjBoundMethod
-	hashMap     *ObjHashMap
-	list        *ObjList
-	number      float64
-	kind        valueKind
-	boolean     bool
-	native      nativeFunction
+	ref     any // Only *Obj pointers; scalars stay inline.
+	number  float64
+	kind    valueKind
+	boolean bool
+	native  nativeFunction
 }
+
+// Probing for a different object type returns nil, as the separate fields did.
+func (v Value) asString() *ObjString           { p, _ := v.ref.(*ObjString); return p }
+func (v Value) asClass() *ObjClass             { p, _ := v.ref.(*ObjClass); return p }
+func (v Value) asInstance() *ObjInstance       { p, _ := v.ref.(*ObjInstance); return p }
+func (v Value) asFunction() *ObjFunction       { p, _ := v.ref.(*ObjFunction); return p }
+func (v Value) asBoundMethod() *ObjBoundMethod { p, _ := v.ref.(*ObjBoundMethod); return p }
+func (v Value) asHashMap() *ObjHashMap         { p, _ := v.ref.(*ObjHashMap); return p }
+func (v Value) asList() *ObjList               { p, _ := v.ref.(*ObjList); return p }
 
 // Each function owns its bytecode. Go reclaims the object and chunk;
 // Zacscript traces the name and constants for its string collector.
@@ -77,7 +80,7 @@ type ObjClass struct {
 type ObjInstance struct {
 	failure *exceptionInfo
 	class   *ObjClass
-	fields  Table
+	fields  instanceFields
 }
 
 // A method value preserves its original receiver even if stored on another
@@ -157,12 +160,12 @@ func StringValue(text string) Value {
 }
 
 func internedStringValue(object *ObjString) Value {
-	return Value{kind: stringKind, object: object}
+	return Value{kind: stringKind, ref: object}
 }
 
 // ClassValue creates a distinct class, even if another class has the same name.
 func ClassValue(name *ObjString) Value {
-	return Value{kind: classKind, class: &ObjClass{name: name}}
+	return Value{kind: classKind, ref: &ObjClass{name: name}}
 }
 
 func (v Value) isFalsey() bool {
@@ -186,19 +189,19 @@ func PrintValue(value Value) {
 	case boolKind:
 		fmt.Print(value.boolean)
 	case stringKind:
-		fmt.Print(value.object.text)
+		fmt.Print(value.asString().text)
 	case classKind:
-		fmt.Print(value.class.name.text)
+		fmt.Print(value.asClass().name.text)
 	case instanceKind:
-		fmt.Print(value.instance.class.name.text, " instance")
+		fmt.Print(value.asInstance().class.name.text, " instance")
 	case functionKind, boundMethodKind:
-		function := value.function
+		function := value.asFunction()
 		if value.kind == boundMethodKind {
-			if value.boundMethod.forwardName != "" {
-				fmt.Printf("<fn %s>", value.boundMethod.forwardName)
+			if value.asBoundMethod().forwardName != "" {
+				fmt.Printf("<fn %s>", value.asBoundMethod().forwardName)
 				return
 			}
-			function = value.boundMethod.method
+			function = value.asBoundMethod().method
 		}
 		if function == nil || function.name == nil {
 			fmt.Print("<script>")
@@ -211,7 +214,7 @@ func PrintValue(value Value) {
 		// Do not recursively print entries: maps can contain themselves.
 		fmt.Print("<HashMap>")
 	case listKind:
-		printList(value.list, nil)
+		printList(value.asList(), nil)
 	}
 }
 
@@ -232,9 +235,9 @@ func printList(list *ObjList, open []*ObjList) {
 		}
 		switch item.kind {
 		case stringKind:
-			fmt.Printf("%q", item.object.text)
+			fmt.Printf("%q", item.asString().text)
 		case listKind:
-			printList(item.list, open)
+			printList(item.asList(), open)
 		default:
 			PrintValue(item)
 		}
@@ -249,20 +252,20 @@ func valuesEqual(a, b Value, open [][2]*ObjList) bool {
 	if a.kind != listKind || b.kind != listKind {
 		return a == b
 	}
-	if a.list == b.list {
+	if a.asList() == b.asList() {
 		return true
 	}
-	if len(a.list.items) != len(b.list.items) {
+	if len(a.asList().items) != len(b.asList().items) {
 		return false
 	}
 	for _, pair := range open {
-		if pair == [2]*ObjList{a.list, b.list} {
+		if pair == [2]*ObjList{a.asList(), b.asList()} {
 			return false
 		}
 	}
-	open = append(open, [2]*ObjList{a.list, b.list})
-	for i := range a.list.items {
-		if !valuesEqual(a.list.items[i], b.list.items[i], open) {
+	open = append(open, [2]*ObjList{a.asList(), b.asList()})
+	for i := range a.asList().items {
+		if !valuesEqual(a.asList().items[i], b.asList().items[i], open) {
 			return false
 		}
 	}

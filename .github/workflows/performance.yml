@@ -1,0 +1,74 @@
+name: Performance comparisons
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Optional base commit or tag to compare with the selected revision
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base }}
+      BENCHTIME: ${{ github.event_name == 'pull_request' && '250ms' || '1s' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Measure all VM workloads
+        run: |
+          if [[ -n "$BASE" && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            benchmarks/run.sh compare "$BASE" all
+          else
+            benchmarks/run.sh run all
+          fi
+      - name: Report time and allocation changes
+        run: |
+          {
+            echo '## Zacscript VM performance'
+            echo 'Advisory only. Positive time changes mean slower execution. A `~` means the result is inconclusive.'
+            echo '```text'
+            head -n 3 benchmarks/results/*-all-*/metadata.txt
+            cat benchmarks/results/*-all-*/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Measure startup, peak RSS and GC latency
+        if: github.event_name != 'pull_request'
+        run: |
+          if [[ ! -x /usr/bin/time ]]; then
+            sudo apt-get update
+            sudo apt-get install -y time
+          fi
+          benchmarks/run.sh resources
+      - name: Build the offline dashboard
+        run: benchmarks/run.sh dashboard
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: performance-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: benchmarks/results/
+          if-no-files-found: warn

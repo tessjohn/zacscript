@@ -228,7 +228,7 @@ func constantInstruction(name string, chunk *Chunk, offset int, operandBytes int
 	value := chunk.Constants.Values[constant]
 	fmt.Printf("%-16s %4d ", name, constant)
 	if value.kind == stringKind {
-		fmt.Printf("%q\n", value.object.text)
+		fmt.Printf("%q\n", value.asString().text)
 	} else {
 		fmt.Print("'")
 		PrintValue(value)

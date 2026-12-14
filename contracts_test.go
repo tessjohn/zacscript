@@ -13,7 +13,7 @@ func TestDisabledContractBytecode(t *testing.T) {
 		if !compile(`fun last(xs: [str]): str { `+clauses+` var i = len(xs)-1; return xs[i]; }`, &script, &vm, nil) {
 			t.Fatal("compile failed")
 		}
-		return &script.Constants.Values[0].function.chunk
+		return &script.Constants.Values[0].asFunction().chunk
 	}
 	plain := compileBody("")
 	unchecked := compileBody(`require len(xs) > 0; ensure result == old(xs[len(xs)-1]); ensure result != "unused";`)

@@ -7,6 +7,61 @@ import (
 	"testing"
 )
 
+func TestNumericLoopsAndFallback(t *testing.T) {
+	const source = `
+		fun repeat(x, step, n) {
+			var i = 0;
+			while (i < n) { x = x + step; i = i + 1; }
+			return x;
+		}
+		fun descending(n) {
+			var x = 3;
+			for (var i = n; i >= 1; i = i - 2) x = i - x;
+			return x;
+		}
+		assert repeat(2, 0.5, 5) == 4.5;
+		assert repeat("a", "β", 3) == "aβββ";
+		assert repeat(1, nil, 0) == 1;
+		assert descending(6) == 1;
+		assert descending(0) == 3;
+	`
+	for _, trace := range []bool{false, true} {
+		vm := VM{TraceExecution: trace}
+		if vm.Interpret(source) != InterpretOK {
+			t.Fatalf("loop results differ from expected values (trace=%t)", trace)
+		}
+		for _, name := range []string{"repeat", "descending"} {
+			fn := vm.globals.bindings[vm.globals.ids[name]].value.asFunction()
+			if len(fn.chunk.loops) != 1 {
+				t.Fatalf("expected a numeric loop plan for %s", name)
+			}
+		}
+	}
+}
+
+func TestFieldCacheAcrossLayouts(t *testing.T) {
+	withCollectors(t, func(t *testing.T, vm *VM) {
+		vm.stressGC = true
+		if vm.Interpret(`
+			class Box { x() { return 41; } }
+			fun read(box) { return box.x; }
+			var a = Box(); var b = Box();
+			a.x = 1; a.y = 2;
+			b.y = 3; b.x = nil;
+			assert read(a) == 1; assert read(b) == nil;
+			assert delete(a, "x"); a.z = 9;
+			assert read(a)() == 41;
+			a["x"] = "over" + "flow";
+			assert delete(a, "y"); a.x = "up" + "dated";
+			assert read(a) == "updated";
+			assert delete(a, "x"); assert !hasField(a, "x");
+			assert a.x() == 41;
+		`) != InterpretOK {
+			t.Fatal("field lookup lost a shadow, overwrite or deletion")
+		}
+	})
+}
+
 func TestVMDelegationAcrossInputs(t *testing.T) {
 	var vm VM
 	for _, source := range []string{
@@ -102,7 +157,7 @@ func TestVMListMatchesGoSlice(t *testing.T) {
 			}
 		}
 	}
-	list := vm.globals.bindings[vm.globals.ids["xs"]].value.list
+	list := vm.globals.bindings[vm.globals.ids["xs"]].value.asList()
 	if len(list.items) != len(reference) {
 		t.Fatalf("final length %d, want %d", len(list.items), len(reference))
 	}
@@ -213,7 +268,7 @@ func TestVMCollectsDiscardedStrings(t *testing.T) {
 	for _, entry := range vm.strings.entries {
 		if entry.state == bucketOccupied {
 			objects++
-			payload += len(entry.key.object.text)
+			payload += len(entry.key.asString().text)
 		}
 	}
 	t.Logf("after 4000 concatenations: %d interned strings, %d payload bytes", objects, payload)
@@ -299,6 +354,27 @@ func TestVMInterpretChunk(t *testing.T) {
 	}
 }
 
+func TestVMArithmeticStackReuse(t *testing.T) {
+	var chunk Chunk
+	chunk.AddConstant(NumberValue(21))
+	chunk.AddConstant(NumberValue(3))
+	chunk.AddConstant(StringValue("discarded"))
+	// Leave 21 below the expression and reuse a former string slot for 3.
+	for _, op := range []byte{
+		OpConstant, 0, OpDup, OpConstant, 2, OpPop, OpConstant, 1, OpDivide,
+		OpConstant, 1, OpSubtract, OpConstant, 1, OpGreater, OpHalt,
+	} {
+		chunk.Write(op, 1)
+	}
+	var vm VM
+	for range 2 {
+		if vm.InterpretChunk(&chunk) != InterpretOK || vm.StackTop != 2 || len(vm.Stack) != 2 ||
+			vm.Stack[0] != NumberValue(21) || vm.Stack[1] != BoolValue(true) {
+			t.Fatalf("expected [21, true], got %v with top %d", vm.Stack, vm.StackTop)
+		}
+	}
+}
+
 func TestVMInterpretChunkReuse(t *testing.T) {
 	var valid Chunk
 	if err := valid.WriteConstant(NumberValue(1.25), 7); err != nil {
@@ -350,13 +426,13 @@ func TestVMFunctionChunks(t *testing.T) {
 		{"missing function terminator", []byte{OpNil}, InterpretRuntimeError},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			function := &ObjFunction{arity: 1, name: StringValue("foreign").object}
+			function := &ObjFunction{arity: 1, name: StringValue("foreign").asString()}
 			for _, opcode := range test.body {
 				function.chunk.Write(opcode, 9)
 			}
 			var script Chunk
 			script.WriteConstant(NumberValue(99), 1) // A caller-owned temporary must survive.
-			script.WriteConstant(Value{kind: functionKind, function: function}, 1)
+			script.WriteConstant(Value{kind: functionKind, ref: function}, 1)
 			script.WriteConstant(NumberValue(7), 1)
 			script.Write(OpCall, 1)
 			script.Write(1, 1)

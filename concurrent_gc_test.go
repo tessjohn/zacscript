@@ -56,7 +56,7 @@ func TestConcurrentGCPublicationAndExecution(t *testing.T) {
 			if vm.intern("revived", false) != revived || vm.intern("born-during-cycle", false) != born {
 				t.Fatal("publication lost canonical identity")
 			}
-			if entry := vm.strings.lookup(snapshotOnly, snapshotOnly.object.hash); entry == nil || entry.key != snapshotOnly {
+			if entry := vm.strings.lookup(snapshotOnly, snapshotOnly.asString().hash); entry == nil || entry.key != snapshotOnly {
 				t.Fatal("snapshot failed to preserve a subsequently discarded root")
 			}
 			vm.collectGarbage()
@@ -150,7 +150,7 @@ func TestConcurrentGCInstanceMutation(t *testing.T) {
 			for range 2 {
 				vm.collectGarbage()
 				for text, value := range canonical {
-					entry := vm.strings.lookup(value, value.object.hash)
+					entry := vm.strings.lookup(value, value.asString().hash)
 					if entry == nil || entry.key != value {
 						t.Fatalf("mutation lost canonical field string %q", text)
 					}
@@ -212,7 +212,7 @@ func TestConcurrentGCBackpressure(t *testing.T) {
 			release()
 			select {
 			case value := <-result:
-				if value.kind != stringKind || len(value.object.text) != size {
+				if value.kind != stringKind || len(value.asString().text) != size {
 					t.Fatal("allocation changed value")
 				}
 			case <-time.After(5 * time.Second):

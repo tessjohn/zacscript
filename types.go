@@ -137,7 +137,7 @@ func accepts(want, got staticType) verdict {
 func valueTypeName(value Value) string {
 	switch value.kind {
 	case instanceKind:
-		return value.instance.class.name.text
+		return value.asInstance().class.name.text
 	case numberKind:
 		return "num"
 	case stringKind:
@@ -151,8 +151,8 @@ func valueTypeName(value Value) string {
 	case hashMapKind:
 		return "map"
 	case listKind:
-		if value.list.item.known() {
-			return "[" + value.list.item.String() + "]"
+		if value.asList().item.known() {
+			return "[" + value.asList().item.String() + "]"
 		}
 		return "list"
 	}
@@ -186,12 +186,12 @@ func (vm *VM) matches(t staticType, value Value) bool {
 	case typeClass:
 		return value.kind == classKind
 	case typeList:
-		return value.kind == listKind && (t.item == nil || t.item.sameAs(value.list.item))
+		return value.kind == listKind && (t.item == nil || t.item.sameAs(value.asList().item))
 	case typeInstance:
 		if value.kind != instanceKind {
 			return false
 		}
-		got := value.instance.class
+		got := value.asInstance().class
 		if got.name.text == t.name {
 			return true
 		}
@@ -199,7 +199,7 @@ func (vm *VM) matches(t staticType, value Value) bool {
 		if !ok || !vm.globals.bindings[id].defined || vm.globals.bindings[id].value.kind != classKind {
 			return false
 		}
-		want := vm.globals.bindings[id].value.class
+		want := vm.globals.bindings[id].value.asClass()
 		missing, _ := missingMethod(want, got, want.methodNames())
 		return missing == ""
 	}

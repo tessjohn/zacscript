@@ -2,4 +2,9 @@ var s = "";
 for (var i = 0; i < 20000; i = i + 1) { s = s + "x"; }
 var xs = [];
 for (var i = 0; i < 20000; i = i + 1) { push(xs, s); }
+// 25 × 32 × 5 × 5 = 20,000, independent of the append loop.
+var block = "xxxxxxxxxxxxxxxxxxxxxxxxx";
+for (var i = 0; i < 5; i = i + 1) block = block + block;
+var part = block + block + block + block + block;
+assert xs[19999] == part + part + part + part + part;
 print len(xs);

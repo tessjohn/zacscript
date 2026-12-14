@@ -1,0 +1,30 @@
+// Price 6,000 baskets in cents, applying a volume discount, sales tax and delivery.
+fun invoice(prices, lines, pickup) {
+  var subtotal = 0;
+  for (var line in lines) subtotal = subtotal + prices[line[0]] * line[1];
+  var delivery = pickup or subtotal >= 10000 ? 0 : 500;
+  if (subtotal >= 10000) subtotal = subtotal - subtotal / 10;
+  return subtotal + subtotal * 8 / 100 + delivery;
+}
+
+var prices = HashMap();
+prices["keyboard"] = 4000;
+prices["stand"] = 2500;
+prices["cable"] = 500;
+var orders = [
+  [[["keyboard", 1], ["cable", 2]], false],
+  [[["keyboard", 2], ["stand", 1], ["cable", 4]], false],
+  [[["stand", 2], ["cable", 1]], true]
+];
+var totals = [];
+var revenue = 0;
+for (var i = 0; i < 2000; i = i + 1) {
+  for (var order in orders) {
+    var amount = invoice(prices, order[0], order[1]);
+    push(totals, amount);
+    revenue = revenue + amount;
+  }
+}
+assert len(totals) == 6000;
+assert totals[0] == 5900 and totals[1] == 12150 and totals[2] == 5940;
+assert revenue == 47980000;

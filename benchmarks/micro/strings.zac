@@ -1,0 +1,14 @@
+// Building a string one piece at a time, then using it as a map key.
+fun run(n) {
+  var s = "";
+  for (var i = 0; i < n; i = i + 1) s = s + "x";
+  var seen = HashMap();
+  seen[s] = true;
+  // Build the lookup key independently: 25 × 16 × 5 = 2,000.
+  var block = "xxxxxxxxxxxxxxxxxxxxxxxxx";
+  for (var i = 0; i < 4; i = i + 1) block = block + block;
+  var expected = block + block + block + block + block;
+  assert has(seen, expected);
+  return len(seen);
+}
+assert run(2000) == 1;

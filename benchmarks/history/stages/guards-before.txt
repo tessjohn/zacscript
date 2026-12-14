@@ -1,0 +1,140 @@
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	      97	   3017589 ns/op	      86 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      12	  24558234 ns/op	 8770742 B/op	      28 allocs/op
+BenchmarkPrograms/loop-2          	      28	  10516977 ns/op	      23 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      26	  11648597 ns/op	 4723913 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  16998115 ns/op	13760862 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      51	   6156778 ns/op	 2687312 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      52	   5621267 ns/op	   23767 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      93	   3260182 ns/op	  595438 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  16361217 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	     100	   3026344 ns/op	      83 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      12	  26172292 ns/op	 8770280 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      27	  10400034 ns/op	      24 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      26	  10974596 ns/op	 4723913 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  17089259 ns/op	13760890 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      51	   6162443 ns/op	 2687312 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      51	   5710743 ns/op	   23771 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      81	   3452270 ns/op	  595441 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  14826316 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	     100	   3023085 ns/op	      83 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  26076113 ns/op	 8770302 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      27	  10192364 ns/op	      24 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      27	  10612201 ns/op	 4723920 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  16484716 ns/op	13760869 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      49	   6184208 ns/op	 2683645 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      49	   5761541 ns/op	   23780 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      92	   3405615 ns/op	  595439 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      19	  14838529 ns/op	   13212 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	      98	   2996191 ns/op	      85 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  26283324 ns/op	 8770291 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      26	  10235470 ns/op	      25 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      25	  11618081 ns/op	 4723918 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  16955440 ns/op	13760883 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      44	   6211582 ns/op	 2690210 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      50	   5759939 ns/op	   23775 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      92	   3451134 ns/op	  595439 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  14580434 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	      96	   3013608 ns/op	      87 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	       9	  27795160 ns/op	 8770309 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      27	  10182595 ns/op	      24 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      25	  11382292 ns/op	 4723914 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  18203558 ns/op	13760862 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      51	   6397408 ns/op	 2687310 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      48	   5725268 ns/op	   23785 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      91	   3256229 ns/op	  595441 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  13862183 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	      99	   2969036 ns/op	      84 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  27551570 ns/op	 8770856 B/op	      28 allocs/op
+BenchmarkPrograms/loop-2          	      27	  10644968 ns/op	      24 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      20	  13564690 ns/op	 4723920 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      14	  18403488 ns/op	13760867 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      45	   6710341 ns/op	 2688866 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      52	   5989627 ns/op	   23767 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      74	   3535392 ns/op	  595442 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  14719710 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	     100	   2949979 ns/op	      83 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  25336635 ns/op	 8770302 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      27	  10338681 ns/op	      24 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      24	  12139570 ns/op	 4723915 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  18135646 ns/op	13760890 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      44	   6470359 ns/op	 2690218 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      52	   5822097 ns/op	   23767 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      92	   3427000 ns/op	  595440 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  14376717 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	      87	   3125686 ns/op	      96 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  27111455 ns/op	 8770313 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      26	  10363859 ns/op	      25 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      22	  12553011 ns/op	 4723917 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      16	  19648195 ns/op	13760890 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      44	   6347890 ns/op	 2690208 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      50	   5885538 ns/op	   23775 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      92	   3473673 ns/op	  595439 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  13897202 ns/op	   13183 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	     100	   2966151 ns/op	      83 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  26043021 ns/op	 8770326 B/op	      28 allocs/op
+BenchmarkPrograms/loop-2          	      28	  10245307 ns/op	      23 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      25	  11371337 ns/op	 4723918 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      18	  16796536 ns/op	13760857 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      51	   6231098 ns/op	 2687314 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      49	   5646297 ns/op	   23780 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      90	   3286186 ns/op	  595439 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      21	  13674505 ns/op	   13156 B/op	      37 allocs/op
+PASS
+goos: linux
+goarch: amd64
+pkg: zacscript
+cpu: Intel(R) Xeon(R) Processor @ 2.60GHz
+BenchmarkPrograms/calls-2         	      99	   3281094 ns/op	      84 B/op	       0 allocs/op
+BenchmarkPrograms/lists-2         	      10	  26210116 ns/op	 8770291 B/op	      27 allocs/op
+BenchmarkPrograms/loop-2          	      27	  10410238 ns/op	      24 B/op	       0 allocs/op
+BenchmarkPrograms/maps-2          	      20	  13636484 ns/op	 4723920 B/op	      14 allocs/op
+BenchmarkPrograms/objects-2       	      15	  17008947 ns/op	13760890 B/op	   40003 allocs/op
+BenchmarkPrograms/strings-2       	      44	   6184221 ns/op	 2690210 B/op	    4023 allocs/op
+BenchmarkPrograms/awfy/list-2     	      52	   5644916 ns/op	   23767 B/op	      70 allocs/op
+BenchmarkPrograms/awfy/sieve-2    	      94	   3209743 ns/op	  595438 B/op	      21 allocs/op
+BenchmarkPrograms/awfy/towers-2   	      20	  13827852 ns/op	   13183 B/op	      37 allocs/op
+PASS

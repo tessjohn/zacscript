@@ -28,7 +28,7 @@ func TestTableProbingAndGrowth(t *testing.T) {
 	if got, ok := table.Get(internedStringValue(second)); !ok || got != NumberValue(3) {
 		t.Fatalf("lookup across tombstone = %v, %v", got, ok)
 	}
-	if !table.set(internedStringValue(third), NumberValue(4), third.hash) || table.entries[7].key.object != third || table.count != 2 {
+	if !table.set(internedStringValue(third), NumberValue(4), third.hash) || table.entries[7].key.asString() != third || table.count != 2 {
 		t.Fatal("insertion did not reuse the tombstone")
 	}
 	table.Delete(internedStringValue(third))
@@ -65,8 +65,8 @@ func TestVMInternsStrings(t *testing.T) {
 	if joined == nil {
 		t.Fatal("concatenation result was not interned")
 	}
-	object := joined.key.object
-	if vm.Interpret(`"12"`) != InterpretOK || vm.Chunk.Constants.Values[0].object != object {
+	object := joined.key.asString()
+	if vm.Interpret(`"12"`) != InterpretOK || vm.Chunk.Constants.Values[0].asString() != object {
 		t.Fatal("literal did not reuse the concatenation result")
 	}
 

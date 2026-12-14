@@ -151,7 +151,7 @@ func TestVMGCHashMaps(t *testing.T) {
 		for range 2 {
 			vm.collectGarbage()
 			for text, value := range canonical {
-				entry := vm.strings.lookup(value, value.object.hash)
+				entry := vm.strings.lookup(value, value.asString().hash)
 				if entry == nil || entry.key != value {
 					t.Fatalf("map graph lost canonical key/value %q", text)
 				}
@@ -205,7 +205,7 @@ func TestVMGCMethods(t *testing.T) {
 		for range 2 {
 			vm.collectGarbage()
 			for text, value := range canonical {
-				entry := vm.strings.lookup(value, value.object.hash)
+				entry := vm.strings.lookup(value, value.asString().hash)
 				if entry == nil || entry.key != value {
 					t.Fatalf("bound-method graph lost canonical string %q", text)
 				}
@@ -256,7 +256,7 @@ func TestVMGCFunctions(t *testing.T) {
 		for range 2 {
 			vm.collectGarbage()
 			for text, value := range canonical {
-				entry := vm.strings.lookup(value, value.object.hash)
+				entry := vm.strings.lookup(value, value.asString().hash)
 				if entry == nil || entry.key != value {
 					t.Fatalf("field-rooted function lost name or constant %q", text)
 				}
@@ -310,7 +310,7 @@ func TestVMGCClassNames(t *testing.T) {
 				// A caller-owned class name must preserve this VM's canonical
 				// string without marking or rewriting the caller's object.
 				foreignName := StringValue("Brioche")
-				klass := ClassValue(foreignName.object)
+				klass := ClassValue(foreignName.asString())
 				var chunk Chunk
 				switch root {
 				case "stack":
@@ -333,7 +333,7 @@ func TestVMGCClassNames(t *testing.T) {
 					}
 				}
 				vm.waitForGC()
-				if foreignName.object.marked || klass.class.name != foreignName.object {
+				if foreignName.asString().marked || klass.asClass().name != foreignName.asString() {
 					t.Fatal("collector mutated a caller-owned class name")
 				}
 				if _, found := vm.strings.Get(StringValue("discard")); found {
@@ -387,7 +387,7 @@ func TestVMGCInstanceGraphs(t *testing.T) {
 		for range 2 {
 			vm.collectGarbage()
 			for text, value := range canonical {
-				entry := vm.strings.lookup(value, value.object.hash)
+				entry := vm.strings.lookup(value, value.asString().hash)
 				if entry == nil || entry.key != value {
 					t.Fatalf("collection lost graph string %q or its canonical identity", text)
 				}
@@ -407,8 +407,8 @@ func TestVMGCInstanceGraphs(t *testing.T) {
 }
 
 func TestVMGCForeignInstanceFields(t *testing.T) {
-	instance := Value{kind: instanceKind, instance: &ObjInstance{class: ClassValue(StringValue("Box").object).class}}
-	instance.instance.fields.Set(StringValue("text"), StringValue("same"))
+	instance := Value{kind: instanceKind, ref: &ObjInstance{class: ClassValue(StringValue("Box").asString()).asClass()}}
+	instance.asInstance().fields.Set(StringValue("text"), StringValue("same"))
 	var chunk Chunk
 	chunk.WriteConstant(instance, 1)
 	index := chunk.AddConstant(StringValue("text"))
@@ -567,7 +567,7 @@ func TestVMGCForeignChunks(t *testing.T) {
 					t.Fatal("caller-supplied strings lost equality during stress collection")
 				}
 				for i, value := range before {
-					if value != chunk.Constants.Values[i] || value.object.marked {
+					if value != chunk.Constants.Values[i] || value.asString().marked {
 						t.Fatal("collector mutated a caller-owned constant")
 					}
 				}

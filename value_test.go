@@ -8,12 +8,12 @@ import (
 
 func ExampleClassValue() {
 	name := StringValue("Brioche")
-	klass := ClassValue(name.object)
+	klass := ClassValue(name.asString())
 	alias := klass
 	PrintValue(klass)
 	fmt.Println()
 	fmt.Println(klass == alias)
-	fmt.Println(klass == ClassValue(name.object))
+	fmt.Println(klass == ClassValue(name.asString()))
 	// Output:
 	// Brioche
 	// true

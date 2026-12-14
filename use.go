@@ -59,7 +59,7 @@ func lifecycleMethod(manager *ObjInstance, name string, arity int) (Value, strin
 		if message != "" || method.kind != boundMethodKind {
 			return Value{}, "'use' requires a method named '" + name + "'."
 		}
-		bound := method.boundMethod
+		bound := method.asBoundMethod()
 		if bound.forwardName == "" {
 			if bound.method.arity != arity {
 				return Value{}, fmt.Sprintf("'use' expects %s to take %d arguments.", name, arity)
@@ -82,14 +82,14 @@ func lifecycleMethod(manager *ObjInstance, name string, arity int) (Value, strin
 
 func (vm *VM) enterUse(slot int) string {
 	manager := vm.Stack[slot]
-	if manager.kind != instanceKind || manager.instance == nil {
+	if manager.kind != instanceKind || manager.asInstance() == nil {
 		return "'use' requires a manager instance."
 	}
-	acquire, message := lifecycleMethod(manager.instance, "acquire", 0)
+	acquire, message := lifecycleMethod(manager.asInstance(), "acquire", 0)
 	if message != "" {
 		return message
 	}
-	release, message := lifecycleMethod(manager.instance, "release", 1)
+	release, message := lifecycleMethod(manager.asInstance(), "release", 1)
 	if message != "" {
 		return message
 	}

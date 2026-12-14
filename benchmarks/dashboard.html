@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zacscript performance history</title>
+<style>
+:root { color-scheme: light dark; --ink:light-dark(#16292e,#edf3f4); --muted:light-dark(#50646b,#b0bec3); --rule:light-dark(#dae3e5,#39464b); --accent:light-dark(#007366,#65d5bf) }
+body { max-width:820px; margin:auto; padding:clamp(14px,4vw,32px); font:15px/1.45 system-ui; color:var(--ink); font-variant-numeric:tabular-nums }
+h1 { margin:0; font-size:clamp(22px,4vw,30px); letter-spacing:-.035em }
+p,small,footer { color:var(--muted) }
+p { margin:6px 0 18px }
+nav { display:flex; flex-wrap:wrap; gap:6px }
+button { padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; color:inherit; background:transparent; border:1px solid var(--rule); border-radius:6px }
+button[aria-pressed=true] { background:var(--accent); color:light-dark(white,#102724); border-color:var(--accent) }
+h3 { font-weight:600; margin:22px 0 4px; padding-bottom:6px; border-bottom:1px solid var(--rule) }
+h3::first-letter { text-transform:uppercase }
+.run { display:grid; gap:14px; grid-template-columns:215px 1fr 150px; align-items:center; padding:7px 0 }
+strong { font:14px ui-monospace,monospace }
+small { display:block; font:12px/1.5 system-ui }
+.track { background:var(--rule) }
+.track div { height:10px; background:var(--muted) }
+h3 + .run .track div { background:var(--accent) }
+.result { text-align:right; font-weight:600 }
+footer { margin-top:22px; border-top:1px solid var(--rule); padding-top:12px; font-size:13px }
+@media(max-width:600px) {
+  .run { grid-template-columns:1fr auto; gap:6px; padding:9px 0 }
+  .track { grid-row:2; grid-column:1/-1 } .track div { height:6px }
+  button { padding:6px 9px } small { font-size:11px }
+}
+</style>
+<h1>Zacscript performance history</h1>
+<p>Median per run, newest first. Shorter bars are better. Each workload has its own scale.</p>
+<nav aria-label="Measurement"></nav>
+<p id="scope" aria-live="polite"></p>
+<!-- results -->
+<footer>Source: benchmarks/run.sh results and archived history. “+ edits” includes uncommitted changes. Compare base and working tree within the same run. Machines, inputs and warm-up can differ across dates.</footer>
+<script>
+const notes = {
+  Applications: 'Warmed VM time for 8,000 order events, 6,000 invoices or 12,000 parsed requests.',
+  Startup: 'Elapsed time from launching a fresh CLI to exit with an empty script, after one warm-up.',
+  'Peak RSS': 'Peak resident memory of each new process, including the Go runtime and compilation.',
+  'GC latency': 'One forced synchronous Zacscript collection with 1,024 live strings out of 4,096. Excludes setup.',
+  Algorithms: 'Time per verified Are We Fast Yet iteration, excluding compilation.',
+  Micro: 'VM execution time for focused language operations, excluding compilation.'
+};
+const sections = [...document.querySelectorAll('section')];
+const buttons = sections.map(section => {
+  const heading = section.querySelector('h2');
+  const button = document.createElement('button');
+  button.textContent = heading.textContent;
+  heading.hidden = true;
+  button.onclick = () => {
+    sections.forEach(item => item.hidden = item !== section);
+    buttons.forEach(item => item.setAttribute('aria-pressed', item === button));
+    document.querySelector('#scope').textContent = notes[button.textContent];
+  };
+  document.querySelector('nav').append(button);
+  return button;
+});
+buttons[sections.findIndex(section => section.querySelector('.run'))].click();
+</script>
+</html>

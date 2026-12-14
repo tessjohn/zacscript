@@ -13,7 +13,10 @@ type ObjString struct {
 }
 
 func hashString(text string) uint32 {
-	hash := uint32(2166136261)
+	return extendHash(2166136261, text)
+}
+
+func extendHash(hash uint32, text string) uint32 {
 	for i := 0; i < len(text); i++ {
 		hash ^= uint32(text[i])
 		hash *= 16777619
@@ -47,20 +50,17 @@ var errNaNKey = errors.New("NaN cannot be used as a table key")
 func hashKey(key Value) uint32 {
 	switch key.kind {
 	case stringKind:
-		return key.object.hash
+		return key.asString().hash
 	case numberKind:
 		if key.number == 0 {
 			return 0 // Positive and negative zero are equal.
 		}
-		hash := uint32(2166136261)
+		// The SplitMix64 finalizer mixes the exponent and high mantissa
+		// bits into the low bucket bits, even for whole-number keys.
 		word := math.Float64bits(key.number)
-		for range 8 {
-			hash ^= uint32(byte(word))
-			word >>= 8
-			hash *= 16777619
-		}
-		// Fold upper bits down for tables that index with the low hash bits.
-		return hash ^ (hash >> 16)
+		word = (word ^ (word >> 30)) * 0xbf58476d1ce4e5b9
+		word = (word ^ (word >> 27)) * 0x94d049bb133111eb
+		return uint32(word ^ (word >> 31))
 	case boolKind:
 		if key.boolean {
 			return 2
@@ -73,14 +73,16 @@ func hashKey(key Value) uint32 {
 
 func keysEqual(left, right Value) bool {
 	if left.kind == stringKind && right.kind == stringKind {
-		return left.object.text == right.object.text
+		return left.asString().text == right.asString().text
 	}
 	return left == right
 }
 
 // findEntry returns a match or the first reusable slot in its probe sequence.
 func findEntry(entries []Entry, key Value, hash uint32) *Entry {
-	index := int(uint64(hash) % uint64(len(entries)))
+	// Growth and both collectors resize to powers of two.
+	mask := len(entries) - 1
+	index := int(hash) & mask
 	var tombstone *Entry
 	for {
 		entry := &entries[index]
@@ -99,7 +101,7 @@ func findEntry(entries []Entry, key Value, hash uint32) *Entry {
 				return entry
 			}
 		}
-		index = (index + 1) % len(entries)
+		index = (index + 1) & mask
 	}
 }
 
@@ -188,13 +190,17 @@ func (t *Table) lookup(key Value, hash uint32) *Entry {
 // (such as a scanner lexeme) is cloned only when first added to the table.
 func (t *Table) intern(text string, borrowed bool) Value {
 	object := ObjString{text: text, hash: hashString(text)}
-	key := internedStringValue(&object)
-	if entry := t.lookup(key, object.hash); entry != nil {
+	if entry := t.lookup(internedStringValue(&object), object.hash); entry != nil {
 		return entry.key
 	}
+	return t.insertString(object, borrowed)
+}
+
+func (t *Table) insertString(object ObjString, borrowed bool) Value {
 	if borrowed {
-		object.text = strings.Clone(text)
+		object.text = strings.Clone(object.text)
 	}
+	key := internedStringValue(&object)
 	t.set(key, Value{}, object.hash)
 	return key
 }

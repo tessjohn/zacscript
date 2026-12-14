@@ -7,36 +7,47 @@ import (
 	"testing"
 )
 
-// BenchmarkPrograms runs each benchmarks/*.zac and benchmarks/awfy/*.zac
-// program, compiled once. Only execution is timed. Each program asserts its
-// own result, so a VM change that computes the wrong answer fails instead of
-// looking faster.
+// Compile once and run one untimed correctness check before measuring the
+// warmed VM. Each program must assert its result on every iteration.
 func BenchmarkPrograms(b *testing.B) {
-	micro, _ := filepath.Glob("benchmarks/*.zac")
-	awfy, _ := filepath.Glob("benchmarks/awfy/*.zac")
-	paths := append(micro, awfy...)
-	if len(paths) == 0 {
-		b.Fatal("no benchmark programs in benchmarks/")
-	}
-	for _, path := range paths {
-		source, err := os.ReadFile(path)
+	for _, suite := range []string{"micro", "awfy", "apps"} {
+		paths, err := filepath.Glob(filepath.Join("benchmarks", suite, "*.zac"))
 		if err != nil {
 			b.Fatal(err)
 		}
-		name := strings.TrimSuffix(strings.TrimPrefix(path, "benchmarks/"), ".zac")
-		b.Run(name, func(b *testing.B) {
-			vm := VM{sourcePath: path}
-			var chunk Chunk
-			if !compile(string(source), &chunk, &vm, nil) {
-				b.Fatalf("could not compile %s", path)
+		if len(paths) == 0 {
+			b.Fatalf("no programs in benchmarks/%s", suite)
+		}
+		for _, path := range paths {
+			// Preserve the names in historical benchstat files.
+			name := strings.TrimSuffix(filepath.Base(path), ".zac")
+			if suite != "micro" {
+				name = suite + "/" + name
 			}
-			b.ReportAllocs()
-			for b.Loop() {
-				if vm.interpretChunk(&chunk, true) != InterpretOK {
-					vm.reportRuntimeError()
-					b.Fatalf("%s failed", path)
-				}
-			}
-		})
+			b.Run(name, func(b *testing.B) { benchmarkProgram(b, path) })
+		}
+	}
+}
+
+func benchmarkProgram(b *testing.B, path string) {
+	source, err := os.ReadFile(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	vm := VM{sourcePath: path}
+	var chunk Chunk
+	if !compile(string(source), &chunk, &vm, nil) {
+		b.Fatalf("could not compile %s", path)
+	}
+	run := func() {
+		if vm.interpretChunk(&chunk, true) != InterpretOK {
+			vm.reportRuntimeError()
+			b.Fatalf("%s failed", path)
+		}
+	}
+	run()
+	b.ReportAllocs()
+	for b.Loop() {
+		run()
 	}
 }

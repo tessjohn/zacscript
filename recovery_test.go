@@ -152,7 +152,7 @@ func TestCleanupFailureGraph(t *testing.T) {
 			t.Fatalf("after GC = %v", got)
 		}
 		var report strings.Builder
-		vm.globals.bindings[vm.globals.ids["saved"]].value.instance.report(&report, false)
+		vm.globals.bindings[vm.globals.ids["saved"]].value.asInstance().report(&report, false)
 		if strings.Count(report.String(), "Cleanup also failed:") != 2 || !strings.Contains(report.String(), "Caused by:\nFailed (already reported)") || !strings.Contains(report.String(), "shared frame") {
 			t.Fatal(report.String())
 		}

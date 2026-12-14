@@ -7,17 +7,24 @@ import (
 
 const initialGCThreshold = 1024 * 1024
 
-// intern is the only VM-owned string allocation point. Table growth and
-// constant-array growth use Go's allocator and cannot invoke this collector.
 func (vm *VM) intern(text string, borrowed bool) Value {
+	return vm.internString(ObjString{text: text, hash: hashString(text)}, borrowed)
+}
+
+func (vm *VM) concatenate(left, right *ObjString) Value {
+	// FNV-1a can resume at the end of the already hashed prefix.
+	return vm.internString(ObjString{text: left.text + right.text, hash: extendHash(left.hash, right.text)}, false)
+}
+
+// internString is the only VM-owned string allocation point.
+func (vm *VM) internString(key ObjString, borrowed bool) Value {
 	if vm.concurrent != nil {
-		return vm.internConcurrent(text, borrowed)
+		return vm.internConcurrent(key, borrowed)
 	}
-	key := ObjString{text: text, hash: hashString(text)}
 	if entry := vm.strings.lookup(internedStringValue(&key), key.hash); entry != nil {
 		return entry.key
 	}
-	size := uint64(len(text)) + uint64(unsafe.Sizeof(ObjString{}))
+	size := uint64(len(key.text)) + uint64(unsafe.Sizeof(ObjString{}))
 	if vm.nextGC == 0 {
 		vm.nextGC = initialGCThreshold
 	}
@@ -25,7 +32,7 @@ func (vm *VM) intern(text string, borrowed bool) Value {
 	if vm.stressGC || vm.stringBytes >= vm.nextGC || size > vm.nextGC-vm.stringBytes {
 		vm.collectGarbage()
 	}
-	value := vm.strings.intern(text, borrowed)
+	value := vm.strings.insertString(key, borrowed)
 	vm.stringBytes += size
 	return value
 }
@@ -34,8 +41,8 @@ func (vm *VM) intern(text string, borrowed bool) Value {
 // a caller-owned chunk. Strings have no outgoing language-object references.
 func (vm *VM) markValue(value Value) {
 	if value.kind == stringKind {
-		if entry := vm.strings.lookup(value, value.object.hash); entry != nil {
-			entry.key.object.marked = true
+		if entry := vm.strings.lookup(value, value.asString().hash); entry != nil {
+			entry.key.asString().marked = true
 		}
 	}
 }
@@ -58,49 +65,49 @@ func (vm *VM) visitRoots(visit func(Value)) {
 			if seenLists == nil {
 				seenLists = make(map[*ObjList]bool)
 			}
-			if value.list != nil && !seenLists[value.list] {
-				seenLists[value.list] = true
+			if value.asList() != nil && !seenLists[value.asList()] {
+				seenLists[value.asList()] = true
 				pending = append(pending, value)
 			}
 		case hashMapKind:
 			if seenMaps == nil {
 				seenMaps = make(map[*ObjHashMap]bool)
 			}
-			if value.hashMap != nil && !seenMaps[value.hashMap] {
-				seenMaps[value.hashMap] = true
+			if value.asHashMap() != nil && !seenMaps[value.asHashMap()] {
+				seenMaps[value.asHashMap()] = true
 				pending = append(pending, value)
 			}
 		case classKind:
 			if seenClasses == nil {
 				seenClasses = make(map[*ObjClass]bool)
 			}
-			if value.class != nil && !seenClasses[value.class] {
-				seenClasses[value.class] = true
+			if value.asClass() != nil && !seenClasses[value.asClass()] {
+				seenClasses[value.asClass()] = true
 				pending = append(pending, value)
 			}
 		case boundMethodKind:
-			if value.boundMethod != nil {
+			if value.asBoundMethod() != nil {
 				pending = append(pending, value)
 			}
 		case instanceKind:
 			if seenInstances == nil {
 				seenInstances = make(map[*ObjInstance]bool)
 			}
-			if !seenInstances[value.instance] {
-				seenInstances[value.instance] = true
+			if !seenInstances[value.asInstance()] {
+				seenInstances[value.asInstance()] = true
 				pending = append(pending, value)
 			}
 		case functionKind:
 			if seenFunctions == nil {
 				seenFunctions = make(map[*ObjFunction]bool)
 			}
-			if value.function != nil && !seenFunctions[value.function] {
-				seenFunctions[value.function] = true
+			if value.asFunction() != nil && !seenFunctions[value.asFunction()] {
+				seenFunctions[value.asFunction()] = true
 				pending = append(pending, value)
 			}
 		}
 	}
-	for _, value := range vm.Stack {
+	for _, value := range vm.Stack[:vm.StackTop] {
 		visitRoot(value)
 	}
 	for _, binding := range vm.globals.bindings {
@@ -120,7 +127,7 @@ func (vm *VM) visitRoots(visit func(Value)) {
 	}
 	for _, frame := range vm.frames {
 		if frame.function != nil {
-			visitRoot(Value{kind: functionKind, function: frame.function})
+			visitRoot(Value{kind: functionKind, ref: frame.function})
 		} else {
 			for _, value := range frame.chunk.Constants.Values {
 				visitRoot(value)
@@ -134,18 +141,18 @@ func (vm *VM) visitRoots(visit func(Value)) {
 		pending[last] = Value{}
 		pending = pending[:last]
 		if value.kind == boundMethodKind {
-			visitRoot(Value{kind: instanceKind, instance: value.boundMethod.receiver})
-			visitRoot(Value{kind: functionKind, function: value.boundMethod.method})
+			visitRoot(Value{kind: instanceKind, ref: value.asBoundMethod().receiver})
+			visitRoot(Value{kind: functionKind, ref: value.asBoundMethod().method})
 			continue
 		}
 		if value.kind == listKind {
-			for _, item := range value.list.items {
+			for _, item := range value.asList().items {
 				visitRoot(item)
 			}
 			continue
 		}
 		if value.kind == functionKind {
-			function := value.function
+			function := value.asFunction()
 			if function.name != nil {
 				visit(internedStringValue(function.name))
 			}
@@ -156,28 +163,34 @@ func (vm *VM) visitRoots(visit func(Value)) {
 		}
 		var table *Table
 		if value.kind == hashMapKind {
-			table = &value.hashMap.entries
+			table = &value.asHashMap().entries
 		} else if value.kind == classKind {
-			visit(internedStringValue(value.class.name))
-			for _, d := range value.class.delegates {
-				visitRoot(Value{kind: classKind, class: d.class})
+			visit(internedStringValue(value.asClass().name))
+			for _, d := range value.asClass().delegates {
+				visitRoot(Value{kind: classKind, ref: d.class})
 				for class := range d.checked {
-					visitRoot(Value{kind: classKind, class: class})
+					visitRoot(Value{kind: classKind, ref: class})
 				}
 			}
-			table = &value.class.methods
+			table = &value.asClass().methods
 		} else {
-			instance := value.instance
-			visitRoot(Value{kind: classKind, class: instance.class})
+			instance := value.asInstance()
+			visitRoot(Value{kind: classKind, ref: instance.class})
 			if info := instance.failure; info != nil {
 				if info.cause != nil {
-					visitRoot(Value{kind: instanceKind, instance: info.cause})
+					visitRoot(Value{kind: instanceKind, ref: info.cause})
 				}
 				for _, failure := range info.cleanup {
-					visitRoot(Value{kind: instanceKind, instance: failure})
+					visitRoot(Value{kind: instanceKind, ref: failure})
 				}
 			}
-			table = &instance.fields
+			for _, field := range instance.fields.slots {
+				if field.name != nil {
+					visit(internedStringValue(field.name))
+					visitRoot(field.value)
+				}
+			}
+			table = &instance.fields.overflow
 		}
 		for _, entry := range table.entries {
 			if entry.state == bucketOccupied {
@@ -206,7 +219,7 @@ func (vm *VM) collectGarbage() {
 		if entry.state != bucketOccupied {
 			continue
 		}
-		object := entry.key.object
+		object := entry.key.asString()
 		if !object.marked {
 			*entry = Entry{state: bucketDeleted}
 			removed = true

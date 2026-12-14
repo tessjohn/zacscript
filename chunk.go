@@ -89,13 +89,17 @@ type Chunk struct {
 	Constants  ValueArray
 	globals    *globalTable
 	delegates  []delegateSpec
-	typeChecks []typedName      // Operands of OP_CHECK_TYPE.
-	rescues    [][]rescueClause // Ordered filters and absolute targets for each OP_TRY.
+	typeChecks []typedName               // Operands of OP_CHECK_TYPE.
+	rescues    [][]rescueClause          // Ordered filters and absolute targets for each OP_TRY.
+	loops      map[int]func([]Value) int // Numeric loop header to guarded execution plan.
 }
 
 func (c *Chunk) readOperand(offset, width int) (int, bool) {
 	if len(c.Code)-offset < width {
 		return 0, false
+	}
+	if width == 1 {
+		return int(c.Code[offset]), true
 	}
 	value := 0
 	for _, b := range c.Code[offset : offset+width] {
@@ -138,6 +142,11 @@ func (c *Chunk) lineEntry(offset int) (LineEntry, bool) {
 func (c *Chunk) truncate(offset int) {
 	c.span = sourceSpan{}
 	c.Code = c.Code[:offset]
+	for start := range c.loops {
+		if start >= offset {
+			delete(c.loops, start)
+		}
+	}
 	for len(c.Lines) > 0 && c.Lines[len(c.Lines)-1].Offset >= offset {
 		c.Lines = c.Lines[:len(c.Lines)-1]
 	}
