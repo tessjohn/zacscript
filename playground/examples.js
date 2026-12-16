@@ -323,4 +323,92 @@ print "Passed";`,
 }
 print double(6);`,
   },
+  {
+    chapter: 'Classic examples', name: 'Fibonacci', icon: 'repeat',
+    guide: 'Start with 0 and 1. Each new term is the sum of the previous two. Change count to print a longer sequence.',
+    source: `var count = 10;
+var a = 0;
+var b = 1;
+
+for (var i = 0; i < count; i = i + 1) {
+  print a;
+  var sum = a + b;
+  a = b;
+  b = sum;
+}`,
+  },
+  {
+    name: 'Bubble sort', icon: 'list',
+    guide: 'Swap neighbors that are out of order. Each pass moves the largest remaining number to the right. Reverse the comparison to sort from largest to smallest.',
+    source: `var xs = [5, 2, -1, 8, 2];
+print xs;
+for (var end = len(xs) - 1; end > 0; end = end - 1) {
+  for (var j = 0; j < end; j = j + 1) {
+    if (xs[j] > xs[j + 1]) {
+      var temp = xs[j];
+      xs[j] = xs[j + 1];
+      xs[j + 1] = temp;
+    }
+  }
+}
+print xs;`,
+  },
+  {
+    name: 'Insertion sort', icon: 'list',
+    guide: 'Think of sorting cards in your hand. Shift larger numbers right to make room for the next one. Print xs after each insertion to compare it with bubble sort.',
+    source: `var xs = [5, 2, -1, 8, 2];
+print xs;
+for (var i = 1; i < len(xs); i = i + 1) {
+  var item = xs[i];
+  var j = i;
+  while (j > 0 and xs[j - 1] > item) {
+    xs[j] = xs[j - 1];
+    j = j - 1;
+  }
+  xs[j] = item;
+}
+print xs;`,
+  },
+  {
+    name: 'Linear search', icon: 'braces',
+    guide: 'Return the first matching index, starting at zero. A missing value gives -1. Try searching for the last item.',
+    source: `fun find(items, target) {
+  for (var i = 0; i < len(items); i = i + 1) {
+    if (items[i] == target) return i;
+  }
+  return -1;
+}
+
+var numbers = [7, 4, 4, 9];
+print find(numbers, 4);
+print find(numbers, 5);`,
+  },
+  {
+    name: 'Reverse a list', icon: 'repeat',
+    guide: 'Swap the first and last items, then move both indexes inward. Try a list with an even number of items.',
+    source: `var xs = [1, 2, 3, 4, 5];
+var left = 0;
+var right = len(xs) - 1;
+while (left < right) {
+  var temp = xs[left];
+  xs[left] = xs[right];
+  xs[right] = temp;
+  left = left + 1;
+  right = right - 1;
+}
+print xs;`,
+  },
+  {
+    name: 'Word counts', icon: 'layers',
+    guide: 'Use each word as a map key. Start its count at zero on the first visit, then add one every time it appears.',
+    source: `var words = ["tea", "milk", "tea"];
+var counts = HashMap();
+for (var word in words) {
+  if (!has(counts, word)) counts[word] = 0;
+  counts[word] = counts[word] + 1;
+}
+
+print counts["tea"];
+print counts["milk"];`,
+  },
 ];

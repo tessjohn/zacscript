@@ -21,6 +21,10 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Error handling': 'No score yet', 'Raise & rescue': 'No tickets left',
     Retry: 'Looking up answer\nLooking up answer\n42', 'Managed scopes': 'Connected\nClosed',
     Assertions: 'Passed', Contracts: '12',
+    Fibonacci: '0\n1\n1\n2\n3\n5\n8\n13\n21\n34',
+    'Bubble sort': '[5, 2, -1, 8, 2]\n[-1, 2, 2, 5, 8]',
+    'Insertion sort': '[5, 2, -1, 8, 2]\n[-1, 2, 2, 5, 8]',
+    'Linear search': '1\n-1', 'Reverse a list': '[5, 4, 3, 2, 1]', 'Word counts': '2\n1',
   };
   const choices = page.locator('#choices button');
   await expect(choices).toHaveCount(Object.keys(answers).length);
