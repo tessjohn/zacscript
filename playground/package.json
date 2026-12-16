@@ -1,0 +1,22 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "sh build.sh",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.92.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  }
+}
