@@ -2,6 +2,8 @@
 
 **Status** Implemented
 
+**Partly superseded** by [ADR 0015](0015-add-structured-exceptions.md), which replaces the single `rescue` block with named rescue clauses and adds `retry(n)`. See the [grammar](../grammar.md) for the current syntax.
+
 ## Context
 
 Some runtime errors can be recovered by changing state and trying the current operation again. An exception handler can make that choice locally, including when the operation is part of a loop.

@@ -2,6 +2,8 @@
 
 **Status** Implemented
 
+**Partly superseded** by [ADR 0025](0025-read-only-closures.md): closures now exist and capture locals that are never reassigned. Constants are still inlined.
+
 ## Context
 
 Every Zacscript binding can be reassigned. A name such as `MAX_RETRIES` or `SECONDS_PER_DAY` signals intent only by convention, and nothing stops a function from overwriting it. Python relies on the same convention, Ruby warns when a capitalized constant is reassigned, and JavaScript rejects assignment to a `const` binding but lets it hold any value, including a map that keeps changing. Go accepts only constant expressions, evaluates them while compiling, and replaces each use with the value. [Go constants](https://go.dev/ref/spec#Constants) [Go constant expressions](https://go.dev/ref/spec#Constant_expressions)

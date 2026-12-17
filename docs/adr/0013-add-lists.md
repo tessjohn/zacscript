@@ -2,6 +2,8 @@
 
 **Status** Implemented
 
+**Partly superseded** by [ADR 0024](0024-collection-iteration.md): `for … in` also loops over strings and HashMap keys.
+
 ## Context
 
 Zacscript's only collection is the HashMap. A program that needs an ordered group of values, such as the items in a cart or the scores in a game, has to fake it with number keys and a separate counter:
