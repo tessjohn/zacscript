@@ -81,7 +81,4 @@ limit/too_many_upvalues.lox Higher limits: 24-bit constant, local and capture in
 limit/loop_too_large.lox Reports an oversized loop at its `while` keyword, not at the closing brace.
 function/body_must_be_block.lox Recovery: stops after the first error where clox reports a follow-on error at end of file.
 function/missing_comma_in_parameters.lox Recovery: stops after the first error where clox reports a follow-on error at end of file.
-for/statement_condition.lox Recovery: reports an extra follow-on error on the same line.
-for/statement_increment.lox Recovery: reports an extra follow-on error on the same line.
-for/statement_initializer.lox Recovery: reports an extra follow-on error on the same line.
-method/too_many_parameters.lox Recovery: reports an extra follow-on error after the parameter limit, also worded "Cannot".
+method/too_many_parameters.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".

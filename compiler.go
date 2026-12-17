@@ -337,8 +337,8 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 	} else if p.current.Type != TokenRightParen {
 		for !p.panicMode {
 			if function.arity == 255 {
-				p.errorAt(p.current, "Cannot have more than 255 parameters.")
-				break
+				// Keep reading the list, so the body is still parsed.
+				p.ruleError(p.current, "Cannot have more than 255 parameters.")
 			}
 			p.consume(TokenIdentifier, "Expect parameter name.")
 			if p.panicMode || !p.declareLocal(p.previous) {
@@ -853,7 +853,14 @@ func (p *parser) classDeclaration(exception bool) {
 			p.emitNameInstruction(OpMethod, OpMethodLong, method)
 		}
 	}
-	p.consume(TokenRightBrace, "Expect '}' after class body.")
+	if p.panicMode {
+		// A broken member header leaves the parser inside the body. Resume
+		// after the class, so later members are not read as statements.
+		p.skipBraces(1)
+		p.panicMode = false
+	} else {
+		p.consume(TokenRightBrace, "Expect '}' after class body.")
+	}
 	if len(delegates) > 0 && !methods["init"] {
 		p.ruleError(name, fmt.Sprintf("%s must define init to set %s.", name.Lexeme, delegates[0].field))
 	}
@@ -973,6 +980,23 @@ func (p *parser) declaredInScope(name Token) bool {
 		}
 	}
 	return false
+}
+
+// skipBraces advances past the brace that closes depth open braces,
+// counting the braces it meets on the way.
+func (p *parser) skipBraces(depth int) {
+	for p.current.Type != TokenEOF {
+		switch p.current.Type {
+		case TokenLeftBrace:
+			depth++
+		case TokenRightBrace:
+			depth--
+		}
+		p.advance()
+		if depth <= 0 {
+			return
+		}
+	}
 }
 
 func (p *parser) synchronize() {
@@ -1285,6 +1309,14 @@ func (p *parser) switchStatement() {
 	if p.panicMode {
 		return
 	}
+	defer func() {
+		// Resume after the switch, so its closing brace is not read as a
+		// stray statement.
+		if p.panicMode {
+			p.skipBraces(1)
+			p.panicMode = false
+		}
+	}()
 
 	var endJumps []int
 	for p.match(TokenCase) {
@@ -1463,8 +1495,15 @@ func (p *parser) parsePrecedence(minimum precedence) {
 		p.errorAt(p.current, "Expect expression.")
 		return
 	}
-	if p.current.Type == TokenLeftBrace || (p.scopeDepth > 0 && p.current.Type == TokenRightBrace) {
+	if p.scopeDepth > 0 && p.current.Type == TokenRightBrace {
 		p.errorAt(p.current, "Expect expression.")
+		return
+	}
+	if p.current.Type == TokenLeftBrace {
+		// A brace group cannot be an expression. Skip all of it, so the
+		// statements inside are not compiled as if they followed the error.
+		p.errorAt(p.current, "Expect expression.")
+		p.skipBraces(0)
 		return
 	}
 	p.advance()

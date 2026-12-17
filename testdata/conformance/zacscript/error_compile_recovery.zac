@@ -1,0 +1,14 @@
+// Each mistake reports one error. Recovery resumes after the enclosing
+// braces, so their contents and closing brace cause no follow-on errors.
+class Shelf {
+  add(item count) { return item; } // Error at 'count': Expect ')' after parameters.
+  remove(item) { return item; }
+}
+
+switch (1) {
+  case 1: var label = "one"; print label; // Error at 'var': Expect expression.
+}
+
+var double = x => { return x * 2; }; // Error at '{': Expect expression.
+var settings = { verbose: true }; // Error at '{': Expect expression.
+print "the last line still compiles";
