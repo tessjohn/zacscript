@@ -1,6 +1,29 @@
 # Calls and functions
 
-Zacscript implements the core of [Crafting Interpreters Chapter 24](https://craftinginterpreters.com/calls-and-functions.html), including function objects, calls, call frames, return statements, stack traces and the `clock()` native. It also adapts [Chapter 28: Methods and Initializers](https://craftinginterpreters.com/methods-and-initializers.html) to function objects without implementing closures. Optional chapter challenges such as inline caches, cached initializer lookup and extra natives are not included.
+Zacscript implements the core of [Crafting Interpreters Chapter 24](https://craftinginterpreters.com/calls-and-functions.html), including function objects, calls, call frames, return statements, stack traces and the `clock()` native. It also supports [read-only captures](adr/0025-read-only-closures.md) and adapts [Chapter 28: Methods and Initializers](https://craftinginterpreters.com/methods-and-initializers.html).
+
+## Collection callbacks
+
+Pass a function, saved method or arrow. Lists pass `item`; HashMaps pass `key, value` in unspecified iteration order. Helpers use ordinary `for … in` rules. They leave the source alone unless the callback changes it. Results are eager and shallow.
+
+| Call | Result |
+| --- | --- |
+| `filter(xs, test)` | New list or HashMap of matches. |
+| `find(xs, test)` | First matching item or `[key, value]`, otherwise `nil`. Use `any` to distinguish a matching `nil` item from no match. |
+| `any(xs, test)` / `all(xs, test)` | Stop once decided. Empty inputs give `false` / `true`. |
+| `reduce(xs, initial, step)` | Pass the accumulator first, then the item or key and value. Empty inputs return `initial`. |
+| `map(list, transform)` | New list of results in input order. |
+| `sortBy(list, key)` | Stable sorted copy. Keys must be all strings or all numbers excluding NaN. |
+| `groupBy(list, key)` | HashMap of lists, keeping input order within each group. |
+| `mapValues(m, transform)` / `mapKeys(m, transform)` | New HashMap replacing values or keys. Duplicate output keys raise `TypeError`. |
+
+```javascript
+fun totalAbove(prices, minimum) {
+  var eligible = filter(prices, p => p >= minimum);
+  return reduce(eligible, 0, (sum, p) => sum + p);
+}
+print totalAbove([5, 12, 20], 10); // 32
+```
 
 ## Declare, call and return
 
@@ -43,7 +66,7 @@ sayHello();    // Hello, Tessy
 
 Parentheses call a method; accessing it without parentheses produces a bound-method value that remembers its original receiver. This is like Go's method values, but uses Zacscript's existing `var` syntax, not Go's `:=`. Saving it on another instance does not rebind `this`. Each method access produces a distinct method value; copying an existing value preserves its identity. Printing one displays `<fn greet>`.
 
-`this` occupies local slot zero in method frames. It cannot be assigned or used outside a class. Methods may recursively call other methods on `this`. Nested classes have their own receivers. A nested ordinary function cannot capture `this` or other enclosing locals until closures are implemented.
+`this` occupies local slot zero in method frames. It cannot be assigned or used outside a class. Methods may recursively call other methods on `this`. Nested classes have their own receivers. Nested functions can capture `this`.
 
 Calling a class allocates an instance and forwards the arguments to its `init` method, if present. Without an initializer, only zero arguments are accepted. Initializers implicitly return the instance, including on `return;` and explicit calls to `person.init(...)`; returning a value from an initializer is a compile error. An ordinary function named `init` is not an initializer.
 
@@ -70,7 +93,7 @@ Keys may be strings, numbers, booleans or `nil`. Key types remain distinct: `1`,
 
 `has(map, key)` reports membership; `len(map)` counts **live entries**, not capacity or deleted buckets. Overwriting does not change length; successful deletion decrements it. `delete` retains its existing instance-field behaviour when its first argument is an instance. `hasField` remains instance-only; `has` is map-only, and `len` also counts list items (see the language guide's lists section). These built-ins are ordinary shadowable values, not new keywords. Map entries use brackets, not dot properties.
 
-Assignment aliases a map rather than copying it. Map equality tests identity, not contents. Printing any map produces `<HashMap>`, so printing cycles cannot recurse indefinitely. There are no map literals, iteration API or ordering guarantees in this first implementation. A VM and its mutable maps are not safe for concurrent use by multiple interpreting callers.
+Assignment aliases a map rather than copying it. Map equality tests identity, not contents. Printing any map produces `<HashMap>`, so printing cycles cannot recurse indefinitely. [Loop over keys](language-specification.md#loop-over-strings-and-hashmap-keys) with `for (var key in scores)` and read `scores[key]` for the current value. Map order is unspecified. A VM and its mutable maps are not safe for concurrent use by multiple interpreting callers.
 
 Both collectors trace map keys and values, following nested and cyclic graphs without recursion. Deleted entries clear their key and value references, although bucket capacity is not automatically shrunk. Go reclaims unreachable map storage; Zacscript's collector removes unreachable interned strings. A saved method in a map keeps its receiver alive.
 
@@ -139,7 +162,7 @@ Go reclaims function objects and chunk storage after their Go references disappe
 
 ## Current boundaries and compatibility
 
-- Nested declarations work when they do not capture enclosing locals. Capturing an enclosing local, including a locally declared function's self-reference, is explicitly rejected until Chapter 25 implements closures. Global recursion and global mutual recursion work.
+- Nested declarations capture effectively final locals. Local recursion, global recursion and global mutual recursion work.
 - Inheritance remains unimplemented, and `super` is an ordinary identifier. Classes can reuse methods through [named delegates](language-specification.md#forward-methods-to-named-parts); `this` and returned values belong to the part. A plain function stored in an instance field stays a plain function; it does not automatically receive `this`.
 - The line-oriented REPL accepts a complete function declaration on one input line. Use a script file for multi-line declarations.
 - Existing arithmetic, ordinary dynamic fields, `hasField`, and standalone-expression output remain unchanged. Delegate fields additionally validate assignments and cannot be deleted. No variable-level static typing was added.

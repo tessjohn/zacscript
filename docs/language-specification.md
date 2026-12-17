@@ -13,7 +13,7 @@ Start with the examples. Read the precise details and testing notes at the end w
 | [Variables and values](#variables-and-values) | Declaration, booleans, nil, numbers, strings, reassignment and scope |
 | [Operators and comparisons](#operators-and-comparisons) | Arithmetic, equality, truthiness, `and` and `or` |
 | [Conditions](#conditions) | Choosing work with `if`, `else` and `switch` |
-| [Loops](#loops) | Repeating work with `while`, `for`, `for (var x in list)` and `next` |
+| [Loops](#loops) | Repeating work with `while`, `for`, `for … in` over lists, strings and maps, `next` and `break` |
 | [Functions](#functions) | Parameters, calls, return values and current limitations |
 | [Types](#types) | Parameter and return types, inference, and when types are checked |
 | [Classes and objects](#classes-and-objects) | Classes, instances, initializers, methods and fields |
@@ -64,7 +64,7 @@ score = score + 1;
 print score; // prints: 96
 ```
 
-Use `;` after variable declarations, expression statements, `print`, `return`, `next` and `retry`. Function and class declarations end with their closing brace instead.
+Use `;` after variable declarations, expression statements, `print`, `return`, `next`, `break` and `retry`. Function and class declarations end with their closing brace instead.
 
 There is one convenience exception: a whole submission containing just an expression without `;` prints its result. This works in the prompt **and in a file**:
 
@@ -104,13 +104,13 @@ Space, tab, carriage return, newline and comments separate tokens. Error line nu
 These words belong to the language and cannot be ordinary variable names:
 
 ```text
-and     assert  begin   case    class   const   default
+and     assert  begin   break   case    class   const   default
 delegate else   exception false for     fun     if      ignore
 in      next    nil     or      print   raise   rescue  retry   return
 switch  this    true    use     var     while
 ```
 
-`super` is an ordinary identifier. `HashMap`, `len` and the other built-in names are ordinary names, not keywords. `continue`, `break`, `catch` and `throw` have no special statement meaning.
+`super` is an ordinary identifier. `HashMap`, `len` and the other built-in names are ordinary names, not keywords. `continue`, `catch` and `throw` have no special statement meaning. Older scripts that used `break` as a name must rename it.
 
 Rule references: **LEX-01, LEX-02, LEX-03, STMT-01, STMT-02, CLI-01, CLI-02**.
 
@@ -246,7 +246,7 @@ The value after `=` may use only:
 
 - `nil`, `true`, `false`, numbers and strings
 - constants declared earlier
-- `( )`, `-`, `!`, `+`, `*`, `/`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or` and `?:`
+- `( )`, `-`, `!`, `+`, `*`, `/`, `%`, `**`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or` and `?:`
 
 Anything that needs the program to run is a compile error: calling a function or class such as `HashMap()`, reading a variable, `this`, and field or map access. So a constant holds only `nil`, a boolean, a number or a string, never a map or an object. A type error such as `const BAD = 1 + "a";` is a compile error with the message the program would have raised at runtime. Arithmetic matches runtime results, so `const INF = 1 / 0;` is positive infinity.
 
@@ -254,7 +254,7 @@ Constants follow the same scope rules as `var`:
 
 - At the top level, `const` declares a global constant. Inside a block or function, the constant ends with the block.
 - An inner block may hide a constant with its own `var` or `const`, and a parameter may hide a global constant.
-- A function may use the constants of the function around it, even though closures are not supported yet.
+- A nested function uses enclosing constants directly, without creating a capture.
 - Assigning to a constant is a compile error everywhere, including inside functions.
 
 A global constant must be declared before any code that uses its name, because the compiler reads the program once and cannot put in a value it has not seen yet:
@@ -282,13 +282,42 @@ print "Hello, " + name; // prints: Hello, Tessy
 print "caf" + "é";     // prints: café
 ```
 
-Strings may contain non-ASCII text and actual line breaks. Their text is kept as written; no Unicode normalization is performed.
+Strings may contain non-ASCII text and actual line breaks. Zacscript does not normalize Unicode. A missing closing quote is a compile error.
 
-**There are no escape sequences yet.** Writing `\n` inside a string gives a backslash and an `n`, not a line break. A backslash also cannot escape a double quote. A string without a closing quote is an error.
+Use `\"` for a double quote, `\\` for a backslash, `\n` for a newline, `\r` for a carriage return, `\t` for a tab and `\${` for a literal `${`. Other sequences such as `\q` keep both characters. **Double literal backslashes in older scripts**, especially in paths: write `"C:\\new\\tea"` to avoid a newline and a tab. Only actual source line breaks advance diagnostic line numbers.
 
-**Interpolation does not work yet.** A string containing `${...}` fails compilation. The scanner recognizes that notation, but the compiler cannot execute it. Use string concatenation for now. There is also no implemented escape for writing a literal `${` within a string.
+Use `str(value)` to convert one value to text, or put an expression inside `${...}` in a string. Each expression runs once, left to right, and Zacscript converts its result before evaluating the next expression. An exception stops the string there. Expressions can include calls, comments and nested strings. An empty `${}` is a compile error.
+
+```javascript
+var score = 1000000;
+print "Score: " + str(score); // Score: 1000000
+print "x=${1 + 2}";           // x=3
+print "\${score}=${score}";   // ${score}=1000000
+```
+
+Interpolation uses the same conversion even if you shadow `str`. Finite numbers use decimal notation without exponents and only as many fractional digits as needed to recover the stored number. Examples include `1000000`, `0.125` and `-0`. Nonfinite values become `+Inf`, `-Inf` or `NaN`. Direct `print` keeps its existing number format, so `print 1000000;` still shows `1e+06`.
+
+Other values use their [printed forms](#output-and-diagnostics). Lists quote string items, use decimal conversion for numbers and show `[...]` where a cycle repeats. Maps become `<HashMap>`. Neither conversion adds a newline. Constant initializers and custom `assert` messages accept escapes in ordinary strings but cannot use interpolation.
 
 Rule references: **LEX-04, LEX-05, LEX-06**.
+
+### Count, index and slice strings
+
+`len` and brackets count Unicode code points, starting at index zero. A single index returns a string. A slice includes its start and excludes its end. Omit either bound to use the beginning or end of the string.
+
+```javascript
+var text = "a茶😀z";
+print len(text);   // 4
+print text[2];     // 😀
+print text[1:3];   // 茶😀
+print text[:2];    // a茶
+print text[2:];    // 😀z
+print text[:];     // a茶😀z
+```
+
+A combining mark counts separately from its base letter. Strings are immutable: `text[0] = "b"` fails. Use `text = "b" + text[1:]` to replace the first character of a nonempty string.
+
+Use whole numbers. For an index, `0 <= i < len(text)` must hold. For a slice, `0 <= start <= end <= len(text)` must hold. Equal bounds produce an empty string. Negative, fractional, reversed and out-of-range positions raise `IndexError`. Slicing works only on strings.
 
 ## Operators and comparisons
 
@@ -299,9 +328,31 @@ print 2 + 3 * 4;   // prints: 14
 print (2 + 3) * 4; // prints: 20
 print 9 / 2;       // prints: 4.5
 print 10 - 3 - 2;  // prints: 5
+print -7 % 3;      // prints: 2
+print 5.5 % 2;     // prints: 1.5
+print 2 ** 3 ** 2; // prints: 512
+print -2 ** 2;     // prints: -4
+print 2 ** -2;     // prints: 0.25
 ```
 
-`-`, `*`, `/` and numeric comparisons require numbers. `+` accepts either two numbers or two strings. It does not convert between them automatically.
+`-`, `*`, `/`, `%`, `**` and numeric comparisons require numbers. `+` accepts either two numbers or two strings. It does not convert between them automatically.
+
+`%` computes the remainder with the divisor's sign. Modulo by zero raises `ArithmeticError` at runtime and fails compilation in an evaluated constant expression. Division keeps its [floating-point behavior](#floating-point-edge-cases). `**` raises the left number to the right power using Go's `math.Pow`, so `(-1) ** 0.5` gives NaN.
+
+### Update a value in place
+
+Use `+=`, `-=`, `*=`, `/=` or `%=` on a variable, field, list item or map entry. The corresponding arithmetic and assignment rules apply, including string concatenation for `+=`.
+
+```javascript
+var scores = [10, 20];
+scores[1] += 5;
+print scores[1]; // 25
+var name = "Zac";
+name += "script";
+print name;      // Zacscript
+```
+
+`scores[choose()] += bonus()` calls `choose()` once and reads the old item before calling `bonus()`. If the read fails, the right side never runs. A missing map key raises `KeyError`. Each update returns the stored value. Constants and contract expressions still forbid assignment.
 
 ### Only `false` and `nil` count as false
 
@@ -415,7 +466,7 @@ print total; // prints: 8
 
 The three parts of `for` are the initializer, condition and increment. The initializer runs once, the condition is checked before each iteration, and the increment runs after the body or a `next;`.
 
-All three parts are optional. If the condition is absent, it is treated as true. There is no `break` statement.
+All three parts are optional. If the condition is absent, it is treated as true. You can use `for (;;) break;` to run the body once.
 
 ### Loop over the items of a list with `for (var x in list)`
 
@@ -427,9 +478,41 @@ for (var price in [2, 3, 5]) {
 print total; // prints: 10
 ```
 
-The body runs once per item, in order, with `price` a new local holding the current item. `next;` moves to the next item. The loop reads the list's current length before each item, so items pushed during the loop are visited too. Looping over anything other than a list is an error: a compile error when the compiler knows the value is not a list, and otherwise `Can only loop over a list.` while running. A typed list gives the loop variable its item type.
+The body runs once per item, in order, with `price` a new local holding the current item. `next;` moves to the next item. The loop reads the list's current length before each item, so items pushed during the loop are visited too. A typed list gives the loop variable its item type.
 
 Rule reference: **LIST-04**.
+
+### Loop over strings and HashMap keys
+
+```javascript
+var counts = HashMap();
+for (var ch in "茶😀茶") {
+  if (!has(counts, ch)) counts[ch] = 0;
+  counts[ch] += 1;
+}
+for (var key in counts) {
+  print "${key}: ${counts[key]}";
+}
+```
+
+This prints `茶: 2` and `😀: 1` in either order. A string yields one `str` per Unicode code point, left to right, just like indexing. A combining mark gets its own iteration. A map yields keys of any supported key type, including `nil`. Read the current value with `counts[key]`.
+
+Map order is unspecified. The loop remembers the starting keys and skips any that are absent when their turn comes. Brand-new keys wait for the next loop. Deleting and restoring an original key before its turn makes it visible again. Updating a value never adds another turn.
+
+All three loops evaluate the source once, run zero times for an empty source and support `next` and `break`. Other source types fail at compile time if known, otherwise with `TypeError` at runtime. See [iteration choices](adr/0024-collection-iteration.md).
+
+### Leave a loop with `break`
+
+```javascript
+for (var price in [2, 3, 5]) {
+  if (price > 2) break;
+  print price; // prints only 2
+}
+```
+
+`break;` exits the nearest `while`, counting `for` or `for … in` loop, even inside a `switch`. Execution resumes after the loop without running the increment, checking the condition again or fetching another item. A `switch` alone does not allow `break;`.
+
+`break;` takes no value and requires a semicolon. The compiler rejects it outside a loop or inside a nested function that has no loop of its own.
 
 ### Skip the rest of an iteration with `next`
 
@@ -465,20 +548,20 @@ print apply(operation, 6); // prints: 12
 
 Functions and saved methods can also be stored in fields or maps. Classes and built-ins are callable too. Trying to call a number, string or another non-callable value raises `Can only call functions and classes.`
 
-### Important limit: no closures yet
+### Closures
 
-A nested function can exist, but it cannot use a local variable or parameter belonging to an enclosing function. That requires **closures**, which are not implemented.
-
-This is rejected:
+A nested function remembers the nearest enclosing local, parameter or `this` it uses. Write `x => expression`, `(x, y) => expression` or `() => expression` for an implicit return. Use `fun(x) { return expression; }` for a block.
 
 ```javascript
 fun outer(name) {
   fun inner() { return name; }
+  return inner;
 }
-// compile error: Cannot capture an enclosing local variable before closures are supported.
+print outer("Ada")(); // Ada
+print map([1, 2], n => n * 3); // [3, 6]
 ```
 
-The same restriction applies to capturing an outer `this`, local class name, or a local function's own enclosing declaration. It is rejected instead of silently using a same-named global. A nested function that does not capture outer locals is allowed.
+Captured bindings cannot be reassigned anywhere, including before capture. A captured list, HashMap or instance can still change. Globals remain live. Each `for … in` iteration captures its own value. Local named functions may call themselves. See [collection callbacks](functions.md#collection-callbacks) and [ADR 0025](adr/0025-read-only-closures.md).
 
 Global recursion and mutual recursion are allowed, provided the required globals have been defined before the calls execute.
 
@@ -523,7 +606,7 @@ count = "five";    // compile error: count is num, so it cannot hold str.
 print "Score: " + 95; // compile error: Operands must be two numbers or two strings.
 ```
 
-The compiler knows the type of literals, constants, variables with a fixed type, `this`, operator results, calls to functions declared earlier with a return type, calls to classes, and the built-ins `clock`, `len`, `HashMap`, `has` and `hasField`. When both sides of a store, argument, return or operator have known types that do not match, the file does not start: exit code 65. The compiler reports every such mistake it finds, not only the first. Storing a value of a known non-instance type in a delegate field, such as `car.engine = "V8";`, is a compile error too.
+The compiler knows the type of literals, constants, variables with a fixed type, `this`, operator results, calls to functions declared earlier with a return type, calls to classes, and the built-ins `str`, `clock`, `len`, `HashMap`, `has` and `hasField`. When both sides of a store, argument, return or operator have known types that do not match, the file does not start: exit code 65. The compiler reports every such mistake it finds, not only the first. Storing a value of a known non-instance type in a delegate field, such as `car.engine = "V8";`, is a compile error too.
 
 Rule reference: **TYPE-03**.
 
@@ -585,7 +668,7 @@ person = nil;
 print sayHello(); // prints: Hello, Tessy
 ```
 
-Access without parentheses saves the method; parentheses call it. A saved method keeps its original receiver even if it is stored on another object. This is supported, even though general closures are not.
+Access without parentheses saves the method; parentheses call it. A saved method keeps its original receiver even if it is stored on another object.
 
 Methods can call other methods through `this`. A saved `init` method follows the same initializer rules as a direct call.
 
@@ -772,7 +855,7 @@ print first == second;     // prints: true
 print first == HashMap();  // prints: false
 ```
 
-You can call a function or saved method stored in a map with `map[key](arguments)`. Maps do not yet have literals, iteration, a promised entry order, or comparison by contents.
+You can call a function or saved method stored in a map with `map[key](arguments)`. Use `for (var key in map)` to visit keys. Maps do not yet have literals, a promised entry order, or comparison by contents.
 
 Rule references: **MAP-01, MAP-02, MAP-03, MAP-04, MAP-05**.
 
@@ -804,7 +887,7 @@ print settings.verbose; // false
 The compiler rejects known non-instance managers. At runtime, missing methods or wrong argument counts raise `TypeError` before acquisition. Leave the single parameter of `release(error)` untyped so it accepts `nil` and any failure. Methods may be delegated. Changing the local name or replacing a delegate cannot redirect the saved cleanup method.
 
 - If `acquire()` fails, the block never starts and this manager gets no `release` call.
-- After successful entry, `release(nil)` runs exactly once on normal completion or when `return`, `next` or an allowed `retry` leaves the block. An exhausted retry passes the last exception to `release(error)` instead. A return expression runs before cleanup and postconditions run afterwards.
+- After successful entry, `release(nil)` runs exactly once on normal completion or when `return`, `next`, `break` or an allowed `retry` leaves the block. An exhausted retry passes the last exception to `release(error)` instead. A return expression runs before cleanup and postconditions run afterwards.
 - An escaping exception runs `release(error)` before an outer rescue. Recovery inside the block leaves the manager active. Contract violations pass a failure with `kind` equal to `"ContractViolation"` and still bypass rescue.
 - Nested managers release in reverse order. A release return value never suppresses a failure. A failing release cancels a normal exit. If an exception is already escaping, it stays primary. `err.cleanupFailures` contains the exceptions that escaped release, innermost first. Rethrowing the primary adds no duplicate. Rescue filters match only the primary. A contract violation during cleanup still bypasses rescue.
 
@@ -859,7 +942,7 @@ Declare an exception at top level before use. Its global name cannot be reassign
 
 Handlers match the exact class in source order. Use `rescue KeyError, IndexError (err)` to share a response. The binding is optional and local to the handler. A final `rescue (err)` or `rescue` catches any remaining script exception. Duplicate names and handlers after a catch-all are compile errors. Contract violations and compiler errors bypass all handlers.
 
-Built-in exceptions are `KeyError` (missing map key), `IndexError` (invalid list position or empty pop), `NameError` (undefined global), `PropertyError` (property lookup), `AssertionError`, `StackOverflowError` and `TypeError` (invalid operands, arguments, assignments and other type failures).
+Built-in exceptions are `KeyError` (missing map key), `IndexError` (invalid list or string position or empty pop), `ArithmeticError` (modulo by zero), `NameError` (undefined global), `PropertyError` (property lookup), `AssertionError`, `StackOverflowError` and `TypeError` (invalid operands, arguments, assignments and other type failures).
 
 `err.kind` and `err.message` describe the failure. `err.cause` holds the explicit cause, or `nil` if absent. When a new exception first arises inside a rescue or a helper it calls, Zacscript automatically saves the innermost rescued error as its cause unless you supplied one. Bare `raise;` propagates the original failure outward, skipping sibling handlers. Raising an existing exception preserves its first trace and cause.
 
@@ -915,7 +998,7 @@ The first attempt fails before printing the missing value. Rescue stores it and 
 
 **Only a restart counts.** Suppose a receipt fails to send and `retry(1);` must leave a `use` block. If `release(nil)` fails, Zacscript raises that cleanup failure instead of sending the receipt again. If you handle it and explicitly retry again, you still have one attempt left. Zacscript never retries automatically after a failed release.
 
-Inside a loop, retry repeats the protected work in the current iteration. `next;` instead advances the nearest loop. These jumps and function returns discard the locals and handlers they leave behind, while preserving handlers that still enclose the destination.
+Inside a loop, retry repeats the protected work in the current iteration. `next;` advances the nearest loop and `break;` exits it. These jumps and function returns discard the locals and handlers they leave behind, while preserving handlers that still enclose the destination.
 
 Rule references: **ERR-01, ERR-02, ERR-03, ERR-04**.
 
@@ -1032,17 +1115,18 @@ Rule reference: **TEST-03**. Design details: [ADR 0012](adr/0012-add-tests-in-co
 | Function | What it does |
 |---|---|
 | `HashMap()` | Creates a fresh empty map |
-| `len(collection)` | Counts a list's items or a map's live entries |
+| `len(collection)` | Counts Unicode code points in a string, items in a list or live entries in a map |
 | `push(list, value)`, `pop(list)` | Add to or remove from the end of a list |
 | `insert(list, index, value)`, `remove(list, index)` | Add or remove a list item at an index |
 | `has(map, key)` | Checks whether a map contains a key |
 | `hasField(instance, name)` | Checks whether an instance has an own field |
 | `delete(receiver, key)` | Removes a map entry or own instance field; returns whether it existed |
 | `clock()` | Returns elapsed seconds from a process-wide monotonic starting point |
+| `str(value)` | Returns the [text of any value](#strings-are-text-between-double-quotes) as a `str` |
 
-`len` works on lists and maps, and `has` is map-only; neither works on strings or instances. `hasField` is instance-only. `delete` accepts either a map or an instance; an instance field name must be a string. Argument counts and types are checked.
+`has` is map-only. `hasField` is instance-only. `delete` accepts either a map or an instance; an instance field name must be a string. Argument counts and types are checked.
 
-Built-ins can be saved, passed around, shadowed or redeclared like ordinary global values. There are no built-in conversion, input, file-access or explicit garbage-collection functions.
+Built-ins can be saved, passed around, shadowed or redeclared like ordinary global values. There are no built-in input, file-access or explicit garbage-collection functions.
 
 `clock()` measures elapsed time, including waiting and time between prompt inputs. It is not a calendar timestamp or CPU-time measurement.
 
@@ -1052,7 +1136,7 @@ Rule references: **API-01, API-02**.
 
 The main deliberate additions are:
 
-- **More control flow:** `switch`, `next;` and `begin`/`rescue`/`retry;`.
+- **More control flow:** `switch`, `next;`, `break;` and `begin`/`rescue`/`retry;`.
 - **Computed field names:** `person["na" + "me"]`.
 - **Field membership and deletion:** `hasField` and `delete`.
 - **HashMaps:** first-class maps, membership, length and deletion.
@@ -1069,14 +1153,13 @@ The main deliberate additions are:
 
 Saved methods and errors for missing properties are also in complete clox. They are **not** Zacscript-only additions. Empty programs succeeding, nil defaults and most ordinary expression behavior also follow Lox.
 
-Features missing from complete Lox are a separate matter: **closures and inheritance are not implemented**. That is a current limitation, not a claim that Lox itself lacks them.
+Unlike Lox, Zacscript restricts captures to effectively final bindings and does not implement inheritance.
 
 ## What you cannot use yet
 
-- Closures and inheritance. `super` has no special meaning.
-- String interpolation such as `${value}`.
+- Rebinding captured locals and inheritance. `super` has no special meaning.
 - Union types such as `num | str`, typed maps, typed or declared fields, or a separate integer type.
-- Map literals, looping over a map, list slicing or sorting, or modules/imports.
+- Map literals, list slicing, in-place sorting or modules/imports.
 - Custom bracket-access behavior for user-defined classes.
 - Static methods, custom equality/hash behavior, general operator overloading or user-defined printing hooks.
 - Automatic resource cleanup with `defer` or `finally`.
@@ -1092,20 +1175,21 @@ These details matter for edge cases and for writing conformance tests. You do no
 
 From weakest binding to strongest:
 
-1. Assignment: `=`
+1. Assignment: `=`, `+=`, `-=`, `*=`, `/=`, `%=`
 2. Conditional: `?:`
 3. `or`
 4. `and`
 5. Equality: `==`, `!=`
 6. Comparison: `<`, `<=`, `>`, `>=`
 7. Addition/subtraction: `+`, `-`
-8. Multiplication/division: `*`, `/`
+8. Multiplication/division/modulo: `*`, `/`, `%`
 9. Unary: `!`, `-`
-10. Calls, dot access and bracket access
+10. Exponentiation: `**`
+11. Calls, dot access and bracket access
 
-Parentheses override this order. Assignment groups from the right (`a = b = 5`); ordinary binary arithmetic groups from the left (`10 - 3 - 2`). Binary operands and call arguments evaluate left to right.
+Parentheses override this order. Assignment and exponentiation group from the right (`a = b = 5`, `2 ** (3 ** 2)`); other binary arithmetic groups from the left (`10 - 3 - 2`). Binary operands and call arguments evaluate left to right.
 
-Assignment to a variable, field or map entry evaluates to the assigned value. An invalid assignment target is a compile error.
+Assignment to a variable, field, list item or map entry evaluates to the assigned value. An invalid assignment target is a compile error.
 
 For immediate `object.method(args)` and `object[key](args)` calls, Zacscript evaluates the receiver, the computed key if present, and the arguments **before** looking up the field, method or entry. An argument that changes the entry can change which callable runs.
 
@@ -1224,7 +1308,7 @@ Existing test entry points:
 
 | Area | Where to look |
 |---|---|
-| Source tokens, comments and scanner-only interpolation | `TestScannerTokens`, `TestScannerKeywords`, `TestScannerInterpolation` |
+| Source tokens, comments, escapes, string conversion and interpolation | `TestScannerTokens`, `TestScannerKeywords`, `TestScannerInterpolation`, `TestStringsCLI` |
 | Language behavior and actual CLI | Named cases in `TestCLI`; `testdata/smoke.zac` |
 | Functions, objects and wide indexes | `TestVMFunctionChunks`, `TestVMFunctionConstantWidths`, `TestVMClassPropertyConstantWidths` |
 | Forwarding, replacement, ambiguity and contracts | `TestDelegationCLI`, `TestVMDelegationAcrossInputs`, `TestVMDelegateOperandWidths`, `TestVMGCDelegates` |

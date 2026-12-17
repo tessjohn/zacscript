@@ -104,6 +104,18 @@ func TestUseScopes(t *testing.T) {
 		    }
 		    assert events == "+A+B-B+B-B-A";
 		`},
+		{"break releases only crossed scopes in reverse order", `
+		    use Scope("A") {
+		        for (var i in [1, 2]) {
+		            use Scope("B") {
+		                use Scope("C") as item { assert item[0] == "C"; break; }
+		            }
+		            assert false;
+		        }
+		        assert events == "+A+B+C-C-B";
+		    }
+		    assert events == "+A+B+C-C-B-A";
+		`},
 		{"retry reenters body scope and exits rescue scope", `
 		    var attempts = 0;
 		    begin {

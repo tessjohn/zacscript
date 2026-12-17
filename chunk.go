@@ -59,7 +59,7 @@ const OpEndClass byte = 50
 const OpAssert byte = 51
 const OpCheckType byte = 52
 const OpList byte = 53     // count (1 byte), item type (3-byte index into typeChecks)
-const OpForEach byte = 54  // list slot (3 bytes), exit jump (2 bytes)
+const OpForEach byte = 54  // source slot (3 bytes), exit jump (2 bytes)
 const OpContract byte = 55 // diagnostic constant for a clause or old capture
 const OpEndCapture byte = 56
 const OpCheckContract byte = 57
@@ -72,6 +72,13 @@ const OpEnterUse byte = 63
 const OpRegisterUse byte = 64
 const OpExitUse byte = 65
 const OpCommitRetry byte = 66
+const OpModulo byte = 67
+const OpPower byte = 68
+const OpDupPair byte = 69
+const OpSlice byte = 70
+const OpSliceFrom byte = 71
+const OpClosure byte = 72
+const OpGetCapture byte = 73
 
 const maxLongOperand = 0xFFFFFF
 

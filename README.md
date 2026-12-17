@@ -1,6 +1,6 @@
 # Zacscript
 
-The current interpreter supports user-defined functions, calls, recursion, return statements, class methods, `this`, initializers, bound-method values, method forwarding with `delegate`, conditional expressions with `?:`, constants with `const`, types the TypeScript way (inferred, with optional annotations), lists with `[1, 2, 3]` and `for (var x in list)`, assertions with `assert`, tests in `///` comments run with `-test`, and HashMaps. See [Calls and functions](docs/functions.md) for examples, limits, GC integration, the [HashMap API](docs/functions.md#hashmaps), and the remaining closure/inheritance boundaries. Run a script with `go run . path/to/script.zac`, or use `go run .` for the line-oriented REPL.
+The current interpreter supports user-defined functions, [closures](docs/adr/0025-read-only-closures.md), recursion, return statements, class methods, `this`, initializers, bound-method values, method forwarding with `delegate`, conditional expressions with `?:`, constants with `const`, types the TypeScript way (inferred, with optional annotations), lists, HashMaps, assertions with `assert` and tests in `///` comments run with `-test`. See [Calls and functions](docs/functions.md) for examples, limits, GC integration, the [HashMap API](docs/functions.md#hashmaps) and [collection callbacks](docs/functions.md#collection-callbacks). Run a script with `go run . path/to/script.zac`, or use `go run .` for the line-oriented REPL.
 
 The [language guide](docs/language-specification.md) explains the current rules through small Zacscript examples and expected output. It also covers deliberate differences from Lox and unsupported features. Precise limits and test references appear at the end; rule identifiers support future test mapping, not a claim of complete coverage.
 
@@ -44,13 +44,13 @@ Run `go test -run '^$' -bench '^(BenchmarkExceptions|BenchmarkCompileSmoke)$' -b
 
 For a focused language check, run `go test -run '^TestCLI$' -v -count=1`. For statement coverage of the Go tests, run `go test ./... -count=1 -cover`; the CLI test builds a separate, uninstrumented interpreter, so that percentage does not include its subprocess execution. Benchmarks are separate from correctness tests; see [HashMap testing and benchmarks](docs/functions.md#testing-and-comparison-with-go).
 
-Add a regression case whenever a language feature or bug fix changes what a program prints, which error it reports or whether it succeeds. Include a valid program, an invalid program and meaningful boundary cases. Most source cases currently live inside Go tests rather than a standalone `.zac` conformance corpus, and there are no Go fuzz targets yet. A useful next step is a small `testdata/` collection of `.zac` programs with expected output, diagnostics and exit status, run through the same CLI. Fuzzing the scanner and compiler can follow. Closures and inheritance are documented unsupported features, not working features that this suite certifies.
+Add a regression case whenever a language feature or bug fix changes what a program prints, which error it reports or whether it succeeds. Include a valid program, an invalid program and meaningful boundary cases. Most source cases currently live inside Go tests rather than a standalone `.zac` conformance corpus, and there are no Go fuzz targets yet. A useful next step is a small `testdata/` collection of `.zac` programs with expected output, diagnostics and exit status, run through the same CLI. Fuzzing the scanner and compiler can follow.
 
 `.github/workflows/ci.yml` runs vet, the full test suite and the race checks on GitHub Actions for pushes and pull requests. It uses an Ubuntu runner and the Go version declared in `go.mod`. A failed check fails the job. No deployment, test-download or report-artifact behaviour is configured.
 
 ## Performance and production readiness
 
-Zacscript is not ready for production use yet: programs cannot read input, format numbers as text or import other files. The [production readiness review](docs/production-review.md) compares the original VM with Python, Ruby, Go and Rust. The VM now uses [32-byte values](docs/adr/0021-compact-runtime-values.md) on amd64 and [guarded execution](docs/adr/0022-guarded-execution.md) for common operations. See [performance measurements](docs/performance.md).
+Zacscript is not ready for production use yet: programs cannot read input or import other files. The [production readiness review](docs/production-review.md) compares the original VM with Python, Ruby, Go and Rust. The VM now supports [string conversion, escapes and interpolation](docs/language-specification.md#strings-are-text-between-double-quotes) and uses [32-byte values](docs/adr/0021-compact-runtime-values.md) on amd64 and [guarded execution](docs/adr/0022-guarded-execution.md) for common operations. See [performance measurements](docs/performance.md).
 
 For numeric scripts, `go run . -emit-go benchmarks/micro/loop.zac` prints standalone Go source. The [experimental Go compiler](docs/aot.md) supports only a subset of Zacscript. Normal scripts still run on the VM.
 
@@ -75,7 +75,7 @@ go run . testdata/smoke.zac
 
 It checks values, arithmetic, scopes, control flow, functions, recursion, classes, initializers, saved methods, forwarding and replacement parts, dynamic fields, HashMaps, error recovery and retry, plus retained object graphs under string-allocation pressure. Success prints seven `PASS` sections, the check count, and `ALL CHECKS PASSED`. A failed assertion prints its label and raises an unhandled runtime error, making the process fail.
 
-`go test ./...` also runs this file through a freshly built CLI and checks its exact output, empty stderr and successful exit status. This is a broad smoke test, not proof of every edge case: the Go tests separately cover compiler/bytecode limits, malformed inputs, CLI errors, REPL reuse, GC reclamation and the experimental concurrent collector. Closures and inheritance are not implemented or tested by this script.
+`go test ./...` also runs this file through a freshly built CLI and checks its exact output, empty stderr and successful exit status. This is a broad smoke test, not proof of every edge case: the Go tests separately cover closures, compiler/bytecode limits, malformed inputs, CLI errors, REPL reuse, GC reclamation and the experimental concurrent collector.
 
 ## Historical notes: Chapter 14, step 1
 

@@ -68,6 +68,15 @@ const TokenException TokenType = 59
 const TokenRaise TokenType = 60
 const TokenIgnore TokenType = 61
 const TokenUse TokenType = 62
+const TokenBreak TokenType = 63
+const TokenPercent TokenType = 64
+const TokenStarStar TokenType = 65
+const TokenPlusEqual TokenType = 66
+const TokenMinusEqual TokenType = 67
+const TokenStarEqual TokenType = 68
+const TokenSlashEqual TokenType = 69
+const TokenPercentEqual TokenType = 70
+const TokenArrow TokenType = 71
 
 type Token struct {
 	Type   TokenType
@@ -168,25 +177,48 @@ func (s *Scanner) ScanToken() Token {
 	case '.':
 		return s.makeToken(TokenDot)
 	case '-':
+		if s.match('=') {
+			return s.makeToken(TokenMinusEqual)
+		}
 		return s.makeToken(TokenMinus)
 	case '?':
 		return s.makeToken(TokenQuestion)
 	case ':':
 		return s.makeToken(TokenColon)
 	case '+':
+		if s.match('=') {
+			return s.makeToken(TokenPlusEqual)
+		}
 		return s.makeToken(TokenPlus)
 	case ';':
 		return s.makeToken(TokenSemicolon)
 	case '/':
+		if s.match('=') {
+			return s.makeToken(TokenSlashEqual)
+		}
 		return s.makeToken(TokenSlash)
 	case '*':
+		if s.match('*') {
+			return s.makeToken(TokenStarStar)
+		}
+		if s.match('=') {
+			return s.makeToken(TokenStarEqual)
+		}
 		return s.makeToken(TokenStar)
+	case '%':
+		if s.match('=') {
+			return s.makeToken(TokenPercentEqual)
+		}
+		return s.makeToken(TokenPercent)
 	case '!':
 		if s.match('=') {
 			return s.makeToken(TokenBangEqual)
 		}
 		return s.makeToken(TokenBang)
 	case '=':
+		if s.match('>') {
+			return s.makeToken(TokenArrow)
+		}
 		if s.match('=') {
 			return s.makeToken(TokenEqualEqual)
 		}
@@ -320,7 +352,13 @@ func (s *Scanner) atInterpolation() bool {
 
 func (s *Scanner) scanStringText() {
 	for !s.isAtEnd() && s.peek() != '"' && !s.atInterpolation() {
-		if s.advance() == '\n' {
+		switch s.advance() {
+		case '\\':
+			// Skip escaped delimiters in pairs, keeping the raw source span.
+			if s.peek() == '\\' || s.peek() == '"' || s.atInterpolation() {
+				s.advance()
+			}
+		case '\n':
 			s.Line++
 		}
 	}
@@ -381,6 +419,9 @@ func (s *Scanner) identifierType() TokenType {
 		}
 		return s.checkKeyword(1, 2, "nd", TokenAnd)
 	case 'b':
+		if s.Source[s.Start:s.Current] == "break" {
+			return TokenBreak
+		}
 		return s.checkKeyword(1, 4, "egin", TokenBegin)
 	case 'c':
 		if s.Current-s.Start > 1 && s.Source[s.Start+1] == 'a' {

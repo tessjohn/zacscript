@@ -185,6 +185,19 @@ print apply(len, items);
 print clock() >= 0;`,
   },
   {
+    name: 'Closures', icon: 'braces',
+    guide: 'Each returned function remembers its own minimum. Change 70 to 80 and see which scores pass. A captured local cannot be reassigned.',
+    source: `fun atLeast(minimum) {
+  return score => score >= minimum;
+}
+
+var passes = atLeast(70);
+var excellent = atLeast(90);
+print passes(75);
+print excellent(75);
+print filter([62, 75, 90], passes);`,
+  },
+  {
     name: 'Lists', icon: 'list',
     guide: 'Create a list with square brackets. Index from zero or visit each element in order with for … in.',
     source: `var prices = [5, 8, 3];
@@ -205,6 +218,27 @@ print pop(pets);
 print pets[0];`,
   },
   {
+    name: 'List callbacks', icon: 'list',
+    guide: 'Filter keeps matching prices. Map applies a discount to each one. Reduce starts at zero and adds each discounted price to the total.',
+    source: `var prices = [5, 20, 10, 30];
+var eligible = filter(prices, p => p >= 10);
+var sale = map(eligible, p => p - 2);
+print sale;
+print reduce(sale, 0, (sum, p) => sum + p);
+print prices;`,
+  },
+  {
+    name: 'Search & group', icon: 'list',
+    guide: 'Find stops at the first match. Any and all answer yes or no. Sort by length, then look up the group of three-letter words.',
+    source: `var words = ["pear", "fig", "apple", "plum", "pea"];
+print find(words, w => len(w) == 3);
+print any(words, w => len(w) > 4);
+print all(words, w => len(w) > 4);
+print sortBy(words, len);
+var groups = groupBy(words, len);
+print groups[3];`,
+  },
+  {
     name: 'HashMaps', icon: 'layers',
     guide: 'Store a value under a key with brackets. Use has to distinguish a missing key from one holding nil.',
     source: `var scores: map = HashMap();
@@ -214,6 +248,19 @@ print scores["Ada"];
 print has(scores, "Zac");
 print delete(scores, "Ada");
 print len(scores);`,
+  },
+  {
+    name: 'HashMap callbacks', icon: 'layers',
+    guide: 'A HashMap callback receives both key and value. Award bonus points, rename the keys, then total the scores. The original scores stay unchanged.',
+    source: `var scores = HashMap();
+scores["Ada"] = 8;
+scores["Zac"] = 5;
+
+var bonus = mapValues(scores, (k, v) => v + 2);
+var labels = mapKeys(bonus, (k, v) => "@" + k);
+print labels["@Ada"];
+print reduce(bonus, 0, (sum, k, v) => sum + v);
+print scores["Ada"];`,
   },
   {
     chapter: 'Objects',

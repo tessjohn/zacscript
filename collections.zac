@@ -1,0 +1,92 @@
+// Ordinary bytecode calls keep callbacks on the caller's exception stack.
+fun lib_filter(xs, test: fun) {
+  if (isMap(xs)) {
+    var out = HashMap();
+    for (var k in xs) {
+      var v = xs[k];
+      if (test(k, v)) out[k] = v;
+    }
+    return out;
+  }
+  var out = [];
+  for (var x in xs) if (test(x)) push(out, x);
+  return out;
+}
+
+fun lib_map(xs: list, transform: fun): list {
+  var out = [];
+  for (var x in xs) push(out, transform(x));
+  return out;
+}
+
+fun lib_reduce(xs, acc, step: fun) {
+  if (isMap(xs)) {
+    for (var k in xs) acc = step(acc, k, xs[k]);
+  } else {
+    for (var x in xs) acc = step(acc, x);
+  }
+  return acc;
+}
+
+fun lib_find(xs, test: fun) {
+  if (isMap(xs)) {
+    for (var k in xs) {
+      var v = xs[k];
+      if (test(k, v)) return [k, v];
+    }
+  } else {
+    for (var x in xs) if (test(x)) return x;
+  }
+  return nil;
+}
+
+fun lib_any(xs, test: fun): bool {
+  if (isMap(xs)) {
+    for (var k in xs) if (test(k, xs[k])) return true;
+  } else {
+    for (var x in xs) if (test(x)) return true;
+  }
+  return false;
+}
+
+fun lib_all(xs, test: fun): bool {
+  if (isMap(xs)) {
+    for (var k in xs) if (!test(k, xs[k])) return false;
+  } else {
+    for (var x in xs) if (!test(x)) return false;
+  }
+  return true;
+}
+
+fun lib_sortBy(xs: list, key: fun): list {
+  var pairs = [];
+  for (var x in xs) push(pairs, [key(x), x]);
+  return sorted(pairs);
+}
+
+fun lib_groupBy(xs: list, key: fun): map {
+  var groups = HashMap();
+  for (var x in xs) {
+    var k = key(x);
+    if (!has(groups, k)) groups[k] = [];
+    push(groups[k], x);
+  }
+  return groups;
+}
+
+fun lib_mapValues(xs: map, transform: fun): map {
+  var out = HashMap();
+  for (var k in xs) out[k] = transform(k, xs[k]);
+  return out;
+}
+
+fun lib_mapKeys(xs: map, transform: fun): map {
+  var out = HashMap();
+  for (var k in xs) {
+    var v = xs[k];
+    var newKey = transform(k, v);
+    if (has(out, newKey)) duplicateKey();
+    out[newKey] = v;
+  }
+  return out;
+}

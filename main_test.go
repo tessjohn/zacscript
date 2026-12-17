@@ -457,7 +457,7 @@ begin { addAnything(xs, "tea"); } rescue { print "typed list keeps its type"; }
 var loose = [1, "a"]; addAnything(loose, nil); print loose;
 fun total(prices: [num]): num { return 0; }
 begin { total(loose); } rescue { print "flexible list is not [num]"; }
-begin { for (var v in m["s"]) {} } rescue { print "loop over a non-list"; }
+begin { for (var v in m["i"]) {} } rescue TypeError { print "not iterable"; }
 xs[-1];
 `), 0600); err != nil {
 		t.Fatal(err)
@@ -569,7 +569,7 @@ xs[-1];
 		{"built-in arity is checked while running through a flexible variable", nil, "var c; c = clock; c(1);\n", 0, "> > \n", "TypeError: Expected 0 arguments but got 1."},
 		{"parameters and body locals share a scope", nil, "fun duplicate(a) { var a; }\n", 0, "> > \n", "Already a variable with this name in this scope."},
 		{"duplicate parameters", nil, "fun duplicate(a, a) {}\n", 0, "> > \n", "Already a variable with this name in this scope."},
-		{"nested functions cannot capture locals before closures", nil, "var captured = 99; fun outer() { var captured = 1; fun inner() { return captured; } }\n", 0, "> > \n", "Cannot capture an enclosing local variable before closures are supported."},
+		{"nested functions capture nearest local", nil, "var captured = 99; fun outer() { var captured = 1; fun inner() { return captured; } return inner; } print outer()();\n", 0, "> 1\n> \n", ""},
 		{"function cannot jump to an enclosing loop", nil, "while (false) { fun invalid() { next; } }\n", 0, "> > \n", "Cannot use 'next' outside a loop."},
 		{"function cannot retry an enclosing rescue", nil, "begin {} rescue { fun invalid() { retry; } }\n", 0, "> > \n", "Cannot use 'retry' outside a rescue block."},
 		{"return requires a semicolon", nil, "fun invalid() { return 1 }\n", 0, "> > \n", "Expect ';' after return value."},
@@ -580,7 +580,18 @@ xs[-1];
 		{"HashMap rejects NaN in all key operations", nil, `var m = HashMap(); var n = 0 / 0; var caught = 0; begin { m[n] = 1; } rescue { caught = caught + 1; } begin { m[n]; } rescue { caught = caught + 1; } begin { has(m, n); } rescue { caught = caught + 1; } begin { delete(m, n); } rescue { caught = caught + 1; } begin { m[n](); } rescue { caught = caught + 1; } print caught; print len(m);` + "\n", 0, "> 5\n0\n> \n", ""},
 		{"HashMap rejects object keys", nil, "var m = HashMap(); m[HashMap()] = 1;\n", 0, "> > \n", "TypeError: Map keys must be strings, numbers, booleans, or nil."},
 		{"HashMap constructor arity", nil, "HashMap(1);\n", 0, "> > \n", "[line 1] Error at ')': Expected 0 arguments but got 1."},
-		{"HashMap helper types", nil, "len(nil);\n", 0, "> > \n", "TypeError: Argument to len must be a list or a HashMap."},
+		{"powers and modulo", nil, `const folded = 2**3**2 + -7%3; print folded; print -2**2; print (-2)**2; print 2**-3; print 7%-3; print 5.5%2; print 1+10%3*4;` + "\n", 0, "> 514\n-4\n4\n0.125\n-2\n1.5\n5\n> \n", ""},
+		{"modulo errors", nil, `var n=17; begin { n%=-0; } rescue ArithmeticError { print n; } fun mod(x){ return x%0; } begin { mod("bad"); } rescue TypeError { print 1; }` + "\n", 0, "> 17\n1\n> \n", ""},
+		{"constant modulo zero", nil, "const bad = 3%0;\n", 0, "> > \n", "Modulo by zero."},
+		{"power type", nil, "print 2**true;\n", 0, "> > \n", "Operands must be numbers."},
+		{"compound locals and globals", nil, `var n=2; {var x=19; x-=1; x/=3; print n+=x*=2; print x; } print n%=5; var s="ab"; print s+="c";` + "\n", 0, "> 14\n12\n4\nabc\n> \n", ""},
+		{"compound target order", nil, `var events=""; var xs=[4]; fun get(){events+="g"; return xs;} fun key(){events+="k"; return 0;} fun rhs(){events+="r"; xs[0]=100; return 3;} print get()[key()] += rhs(); print events; print xs;` + "\n", 0, "> 7\ngkr\n[7]\n> \n", ""},
+		{"compound fields and maps", nil, `class Box {} var b=Box(); b.n=10; var calls=0; fun box(){calls+=1; return b;} box().n-=4; box()["n"]*=2; print calls; print b.n; var m=HashMap(); m[nil]=13; print m[nil]%=5; begin { m[1]+=box(); } rescue KeyError { print calls; }` + "\n", 0, "> 2\n12\n3\n2\n> \n", ""},
+		{"compound constant", nil, "const n=1; n+=1;\n", 0, "> > \n", "Cannot assign to constant 'n'."},
+		{"compound contract", nil, "fun f(x){ require x+=1; }\n", 0, "> > \n", "Cannot assign in a contract."},
+		{"compound invalid target", nil, "(1+2)*=3;\n", 0, "> > \n", "Invalid assignment target."},
+		{"compound list type", nil, `var xs=[1]; xs[0]+="x";` + "\n", 0, "> > \n", "Operands must be two numbers or two strings."},
+		{"len argument type", nil, "len(nil);\n", 0, "> > \n", "TypeError: Argument to len must be a string, list or HashMap."},
 		{"HashMap has helper types", nil, "has(nil, 1);\n", 0, "> > \n", "TypeError: First argument to has must be a HashMap."},
 		{"HashMap has helper arity", nil, "has(HashMap());\n", 0, "> > \n", "[line 1] Error at ')': Expected 2 arguments but got 1."},
 		{"HashMap keeps fields separate", nil, "var m = HashMap(); print m.name;\n", 0, "> > \n", "TypeError: Only instances have properties."},
@@ -614,7 +625,7 @@ xs[-1];
 		{"nested classes restore this context", nil, "class Outer { method() { class Inner { method() { return this; } } print Inner().method(); return this; } } print Outer().method();\n", 0, "> Inner instance\nOuter instance\n> \n", ""},
 		{"this cannot be assigned", nil, "class Box { method() { this = 1; } }\n", 0, "> > \n", "Invalid assignment target."},
 		{"this requires class context", nil, "class Box {} print this;\n", 0, "> > \n", "Cannot use 'this' outside of a class."},
-		{"nested function cannot capture this", nil, "class Box { method() { fun inner() { return this; } } }\n", 0, "> > \n", "Cannot capture an enclosing local variable before closures are supported."},
+		{"nested function captures this", nil, "class Box { method() { fun inner() { return this; } return inner; } } var box=Box(); print box.method()()==box;\n", 0, "> true\n> \n", ""},
 		{"nested function inside initializer can return values", nil, "class Box { init() { fun value() { return 7; } this.value = value(); } } print Box().value;\n", 0, "> 7\n> \n", ""},
 		{"method failure can retry and survive REPL reuse", nil, "class Box { get() { return this.value; } } var box = Box(); begin { print box.get(); } rescue { box.value = 19; retry; }\nbox.absent();\nprint box.get();\n", 0, "> 19\n> > 19\n> \n", "PropertyError: Undefined property 'absent'."},
 		{"method declarations require a name", nil, "class Box { () {} }\n", 0, "> > \n", "Expect method name."},
@@ -656,6 +667,15 @@ xs[-1];
 		{"next in for without increment targets condition", nil, "var i = 0; for (; i < 2;) { i = i + 1; if (i == 1) next; print i; }\n", 0, "> 2\n> \n", ""},
 		{"next requires a loop", nil, "next;\n", 0, "> > \n", "Cannot use 'next' outside a loop."},
 		{"next requires a semicolon", nil, "while (false) { next }\n", 0, "> > \n", "Expect ';' after 'next'."},
+		{"break skips the increment after next", nil, "var i = 0; for (; i < 4; i = i + 1) { if (i == 0) next; break; } print i;\n", 0, "> 1\n> \n", ""},
+		{"break targets the nearest loop through switch", nil, "for (var i in [1, 2]) { var j = 0; while (j < 3) { j = j + 1; switch (i) { case 1: break; } if (j == 2) break; } print j; }\n", 0, "> 1\n2\n> \n", ""},
+		{"break releases body and loop locals", nil, "{ var before = 7; for (var i = 0; i < 3; i = i + 1) { var x = i; break; } for (var item in [2, 3]) { print item; { var y = item; break; } } var after = 8; print before + after; }\n", 0, "> 2\n15\n> \n", ""},
+		{"break removes exited handlers and keeps enclosing handlers", nil, "begin { for (;;) { begin { break; } rescue { print 99; } } print missing; } rescue { print 4; }\n", 0, "> 4\n> \n", ""},
+		{"break requires a loop", nil, "break;\n", 0, "> > \n", "Cannot use 'break' outside a loop."},
+		{"break cannot leave an enclosing function", nil, "while (false) { fun invalid() { break; } }\n", 0, "> > \n", "Cannot use 'break' outside a loop."},
+		{"break requires a semicolon", nil, "while (false) { break }\n", 0, "> > \n", "Expect ';' after 'break'."},
+		{"break takes no value", nil, "while (false) break 1;\n", 0, "> > \n", "Expect ';' after 'break'."},
+		{"break is reserved", nil, "var break = 1;\n", 0, "> > \n", "Expect variable name."},
 		{"begin success skips rescue", nil, "begin { print 4; } rescue { print 99; } print 5;\n", 0, "> 4\n5\n> \n", ""},
 		{"retry reinstalls handler and unwinds body and rescue locals", nil, "{ var x = 0; begin { var attempt = x; print attempt; if (x < 2) print missing; } rescue { { var increment = 1; x = x + increment; retry; } } var end = 7; print end; }\n", 0, "> 0\n1\n2\n7\n> \n", ""},
 		{"inner rescue failure reaches outer rescue", nil, "begin { begin { print missing; } rescue { print missing; } print 99; } rescue { print 4; }\n", 0, "> 4\n> \n", ""},
@@ -761,6 +781,10 @@ xs[-1];
 		{"types: values of unknown type are checked while running", []string{typeChecks}, "", 70,
 			"0.06\nargument\nimplicit nil return\nnil\nreturn\nfixed local\nfixed global\nvroom\nclass type\n",
 			"TypeError: Account expects owner to be str, got num.\n  --> " + typeChecks + ":22:1\n"},
+		{"for in: mixed keys and live values", nil, `var m=HashMap(); m[nil]=1; m[true]=2; m[1]=4; m["1"]=8; var sum=0; var seen=HashMap(); for (var k in m) { assert !has(seen,k); seen[k]=true; sum+=m[k]; m[k]*=2; } print sum; print len(seen); print m["1"];` + "\n", 0, "> 15\n4\n16\n> \n", ""},
+		{"for in: nested and empty sources", nil, `fun count(xs) { var n=0; for (var x in xs) { for (var y in xs) n+=1; } return n; } var m=HashMap(); print count(m); print count(""); m[0]=nil; m[1]=nil; print count(m); print count("a茶😀");` + "\n", 0, "> 0\n0\n4\n9\n> \n", ""},
+		{"for in: Unicode and control flow", nil, `var calls=0; fun text(){calls+=1; return "a茶😀é!z";} var out=""; for(var ch in text()){ if(ch=="茶") next; if(ch=="!") break; assert len(ch)==1; out+=ch; } print out; print len(out); print calls;` + "\n", 0, "> a😀é\n4\n1\n> \n", ""},
+		{"for in: string item type", nil, `for (var ch in "abc") ch=1;` + "\n", 0, "> > \n", "ch is str, so it cannot hold num."},
 		{"lists: literals, built-ins, equality, printing and loops", []string{lists}, "", 0,
 			"3\n[\"tea\", \"oat milk\", \"bread\"]\nbread\ntea\n[\"coffee\", \"jam\", \"oat milk\"]\ncake\ntrue\nfalse\n" +
 				"[1, \"a\", nil, true, <HashMap>, []]\n[[...]]\ntrue\n4\n1\n3\n4\n3\nvroom\n", ""},
@@ -772,12 +796,12 @@ xs[-1];
 			"[line 6] Error at '\"a\"': List index must be a whole number.\n" +
 			"[line 7] Error at '\"0\"': List index must be a whole number.\n" +
 			"[line 8] Error at '5': First argument to push must be a list.\n" +
-			"[line 9] Error at 'for': Can only loop over a list.\n" +
+			"[line 9] Error at 'for': Can only loop over a list, HashMap or string.\n" +
 			"[line 10] Error at '[': Constant expression cannot create a list.\n" +
 			"[line 11] Error at '1': List holds str, so it cannot hold num.\n" +
 			"[line 12] Error at ')': Expected 1 arguments but got 2.\n"},
 		{"lists: indexes and item types are checked while running", []string{listChecks}, "", 70,
-			"past the end\nfraction\ncannot grow by index\nempty pop\ntyped list keeps its type\n[1, \"a\", nil]\nflexible list is not [num]\nloop over a non-list\n",
+			"past the end\nfraction\ncannot grow by index\nempty pop\ntyped list keeps its type\n[1, \"a\", nil]\nflexible list is not [num]\nnot iterable\n",
 			"IndexError: List index -1 is out of range for a list of length 3.\n  --> " + listChecks + ":13:1\n"},
 		{"lists: a global list keeps its item type across prompt inputs", nil, "var xs = [1];\npush(xs, \"a\");\npush(xs, 2); print xs;\n", 0, "> > > [1, 2]\n> \n", "[line 1] Error at '\"a\"': List holds num, so it cannot hold str.\n"},
 		{"types: assigning another function drops the old signature", nil, "fun one(a) { return a; } fun two(a, b) { return b; } { var flag = true; one = two; flag = false; } print one(1, 2);\n", 0, "> 2\n> \n", ""},

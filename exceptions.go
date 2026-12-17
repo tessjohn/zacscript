@@ -7,7 +7,8 @@ import (
 )
 
 var builtinExceptions = map[string]bool{
-	"KeyError": true, "NameError": true, "IndexError": true, "PropertyError": true, "AssertionError": true, "TypeError": true, "StackOverflowError": true,
+	"ArithmeticError": true,
+	"KeyError":        true, "NameError": true, "IndexError": true, "PropertyError": true, "AssertionError": true, "TypeError": true, "StackOverflowError": true,
 }
 
 type exceptionInfo struct {

@@ -2,7 +2,11 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"math"
+	"os"
+	"strconv"
+	"strings"
 )
 
 type valueKind uint8
@@ -24,16 +28,20 @@ const (
 type nativeFunction uint8
 
 const (
-	hasFieldNative nativeFunction = 0
-	deleteNative   nativeFunction = 1
-	clockNative    nativeFunction = 2
-	hashMapNative  nativeFunction = 3
-	hasNative      nativeFunction = 4
-	lenNative      nativeFunction = 5
-	pushNative     nativeFunction = 6
-	popNative      nativeFunction = 7
-	insertNative   nativeFunction = 8
-	removeNative   nativeFunction = 9
+	hasFieldNative     nativeFunction = 0
+	deleteNative       nativeFunction = 1
+	clockNative        nativeFunction = 2
+	hashMapNative      nativeFunction = 3
+	hasNative          nativeFunction = 4
+	lenNative          nativeFunction = 5
+	pushNative         nativeFunction = 6
+	popNative          nativeFunction = 7
+	insertNative       nativeFunction = 8
+	removeNative       nativeFunction = 9
+	strNative          nativeFunction = 10
+	isMapNative        nativeFunction = 11
+	sortedNative       nativeFunction = 12
+	duplicateKeyNative nativeFunction = 13
 )
 
 // Value carries the runtime type alongside its data. The zero value is nil.
@@ -54,9 +62,15 @@ func (v Value) asBoundMethod() *ObjBoundMethod { p, _ := v.ref.(*ObjBoundMethod)
 func (v Value) asHashMap() *ObjHashMap         { p, _ := v.ref.(*ObjHashMap); return p }
 func (v Value) asList() *ObjList               { p, _ := v.ref.(*ObjList); return p }
 
-// Each function owns its bytecode. Go reclaims the object and chunk;
-// Zacscript traces the name and constants for its string collector.
+// A closure reads either a parent local or a capture forwarded by its parent.
+type captureSource struct {
+	slot      int
+	forwarded bool
+}
+
 type ObjFunction struct {
+	sources     []captureSource
+	captures    []Value
 	arity       int
 	chunk       Chunk
 	name        *ObjString
@@ -122,6 +136,32 @@ type ObjHashMap struct {
 	size    int
 }
 
+// Keep pending keys in a hidden list traced by both collectors. A bucket
+// cursor would miss or repeat keys if the body resized the table.
+func (m *ObjHashMap) nextKey(cursor *Value) (Value, bool) {
+	if cursor.kind == numberKind {
+		keys := make([]Value, 0, m.size)
+		for i := range m.entries.entries {
+			entry := &m.entries.entries[i]
+			if entry.state == bucketOccupied {
+				keys = append(keys, entry.key)
+			}
+		}
+		*cursor = Value{kind: listKind, ref: &ObjList{items: keys}}
+	}
+	pending := cursor.asList()
+	for len(pending.items) > 0 {
+		last := len(pending.items) - 1
+		key := pending.items[last]
+		pending.items[last] = Value{}
+		pending.items = pending.items[:last]
+		if _, present := m.entries.Get(key); present {
+			return key, true
+		}
+	}
+	return Value{}, false
+}
+
 func (key Value) mapKeyError() string {
 	switch key.kind {
 	case nilKind, boolKind, stringKind:
@@ -181,68 +221,73 @@ func (a *ValueArray) Write(value Value) {
 }
 
 func PrintValue(value Value) {
+	writeValue(os.Stdout, value, 'g', nil)
+}
+
+func valueText(value Value) string {
+	if value.kind == stringKind {
+		return value.asString().text
+	}
+	var text strings.Builder
+	writeValue(&text, value, 'f', nil)
+	return text.String()
+}
+
+func writeValue(out io.Writer, value Value, numberFormat byte, open []*ObjList) {
 	switch value.kind {
 	case nilKind:
-		fmt.Print("nil")
+		fmt.Fprint(out, "nil")
 	case numberKind:
-		fmt.Printf("%g", value.number)
+		fmt.Fprint(out, strconv.FormatFloat(value.number, numberFormat, -1, 64))
 	case boolKind:
-		fmt.Print(value.boolean)
+		fmt.Fprint(out, value.boolean)
 	case stringKind:
-		fmt.Print(value.asString().text)
+		if len(open) > 0 {
+			fmt.Fprintf(out, "%q", value.asString().text)
+		} else {
+			fmt.Fprint(out, value.asString().text)
+		}
 	case classKind:
-		fmt.Print(value.asClass().name.text)
+		fmt.Fprint(out, value.asClass().name.text)
 	case instanceKind:
-		fmt.Print(value.asInstance().class.name.text, " instance")
+		fmt.Fprint(out, value.asInstance().class.name.text, " instance")
 	case functionKind, boundMethodKind:
 		function := value.asFunction()
 		if value.kind == boundMethodKind {
 			if value.asBoundMethod().forwardName != "" {
-				fmt.Printf("<fn %s>", value.asBoundMethod().forwardName)
+				fmt.Fprintf(out, "<fn %s>", value.asBoundMethod().forwardName)
 				return
 			}
 			function = value.asBoundMethod().method
 		}
 		if function == nil || function.name == nil {
-			fmt.Print("<script>")
+			fmt.Fprint(out, "<script>")
 		} else {
-			fmt.Printf("<fn %s>", function.name.text)
+			fmt.Fprintf(out, "<fn %s>", function.name.text)
 		}
 	case nativeKind:
-		fmt.Print("<native fn>")
+		fmt.Fprint(out, "<native fn>")
 	case hashMapKind:
 		// Do not recursively print entries: maps can contain themselves.
-		fmt.Print("<HashMap>")
+		fmt.Fprint(out, "<HashMap>")
 	case listKind:
-		printList(value.asList(), nil)
-	}
-}
-
-// printList shows strings in quotes, so ["1"] and [1] differ. A list that
-// contains itself prints [...] where it repeats.
-func printList(list *ObjList, open []*ObjList) {
-	for _, outer := range open {
-		if outer == list {
-			fmt.Print("[...]")
-			return
+		list := value.asList()
+		for _, outer := range open {
+			if outer == list {
+				fmt.Fprint(out, "[...]")
+				return
+			}
 		}
-	}
-	open = append(open, list)
-	fmt.Print("[")
-	for i, item := range list.items {
-		if i > 0 {
-			fmt.Print(", ")
+		open = append(open, list)
+		fmt.Fprint(out, "[")
+		for i, item := range list.items {
+			if i > 0 {
+				fmt.Fprint(out, ", ")
+			}
+			writeValue(out, item, numberFormat, open)
 		}
-		switch item.kind {
-		case stringKind:
-			fmt.Printf("%q", item.asString().text)
-		case listKind:
-			printList(item.asList(), open)
-		default:
-			PrintValue(item)
-		}
+		fmt.Fprint(out, "]")
 	}
-	fmt.Print("]")
 }
 
 // valuesEqual is ==: lists compare items in order, everything else as before.

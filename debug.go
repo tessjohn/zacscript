@@ -108,6 +108,14 @@ func DisassembleInstruction(chunk *Chunk, offset int) int {
 		return constantInstruction("OP_SET_PROPERTY_LONG", chunk, offset, 3)
 	case OpGetIndex:
 		fmt.Println("OP_GET_INDEX")
+	case OpSlice:
+		fmt.Println("OP_SLICE")
+	case OpSliceFrom:
+		fmt.Println("OP_SLICE_FROM")
+	case OpClosure:
+		fmt.Println("OP_CLOSURE")
+	case OpGetCapture:
+		return localInstruction("OP_GET_CAPTURE", chunk, offset, 3)
 	case OpSetIndex:
 		fmt.Println("OP_SET_INDEX")
 	case OpGetGlobal:
@@ -158,6 +166,10 @@ func DisassembleInstruction(chunk *Chunk, offset int) int {
 		fmt.Println("OP_MULTIPLY")
 	case OpDivide:
 		fmt.Println("OP_DIVIDE")
+	case OpModulo:
+		fmt.Println("OP_MODULO")
+	case OpPower:
+		fmt.Println("OP_POWER")
 	case OpNil:
 		fmt.Println("OP_NIL")
 	case OpTrue:
@@ -186,6 +198,8 @@ func DisassembleInstruction(chunk *Chunk, offset int) int {
 		fmt.Println("OP_POP")
 	case OpDup:
 		fmt.Println("OP_DUP")
+	case OpDupPair:
+		fmt.Println("OP_DUP_PAIR")
 	case OpHalt:
 		fmt.Println("OP_HALT")
 	default:

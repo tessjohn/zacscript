@@ -81,6 +81,51 @@ func TestVMGCConstants(t *testing.T) {
 	})
 }
 
+func TestVMGCStringUpdates(t *testing.T) {
+	withCollectors(t, func(t *testing.T, vm *VM) {
+		vm.stressGC = true
+		if vm.Interpret(`
+			var m=HashMap(); m["key"]="start";
+			m["ke"+"y"] += "${("a茶"+"😀z")[1:3]}${2**3}";
+			var xs=[m["key"]]; xs[0] += xs[0][5];
+		`) != InterpretOK || vm.Interpret(`assert xs[0] == "start茶😀8茶";`) != InterpretOK {
+			t.Fatal("lost string during indexed update")
+		}
+	})
+}
+
+func TestVMGCIteration(t *testing.T) {
+	withCollectors(t, func(t *testing.T, vm *VM) {
+		vm.stressGC = true
+		if vm.Interpret(`
+			var m = HashMap();
+			for (var ch in "a茶😀b") m[ch + "!"] = 1;
+			var seen = 0;
+			for (var k in m) {
+				if (seen == 0) {
+					for (var i=0; i<100; i+=1) m[i] = 0;
+					for (var other in m) {
+						if (other == k) next;
+						if (m[other] == 0) next;
+						delete(m, other);
+						break;
+					}
+				}
+				assert m[k] == 1;
+				var rebuilt = "";
+				for (var ch in k) rebuilt += ch;
+				assert rebuilt == k;
+				delete(m, k);
+				seen += 1;
+			}
+			assert seen == 3;
+			assert len(m) == 100;
+		`) != InterpretOK {
+			t.Fatal("map resize, deletion or nested iteration lost the cursor")
+		}
+	})
+}
+
 func TestVMGCLists(t *testing.T) {
 	withCollectors(t, func(t *testing.T, vm *VM) {
 		vm.stressGC = true

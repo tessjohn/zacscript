@@ -2,9 +2,11 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // InterpretResult describes the outcome of interpreting a chunk, not an OS exit code.
@@ -15,6 +17,8 @@ const InterpretCompileError InterpretResult = 1
 const InterpretRuntimeError InterpretResult = 2
 
 const maxCallFrames = 64
+
+const iterationError = "Can only loop over a list, HashMap or string."
 
 var clockStart = time.Now()
 
@@ -124,6 +128,8 @@ func initialBinding(name string) globalBinding {
 	// Bind field helpers lazily so existing global IDs stay unchanged. Like
 	// ordinary globals, these names can be redeclared or shadowed by locals.
 	switch name {
+	case "filter", "map", "reduce", "find", "any", "all", "sortBy", "groupBy", "mapKeys", "mapValues":
+		return collectionBinding(name)
 	case "hasField":
 		binding.value = Value{kind: nativeKind, native: hasFieldNative}
 		binding.defined = true
@@ -136,6 +142,10 @@ func initialBinding(name string) globalBinding {
 		binding.value = Value{kind: nativeKind, native: clockNative}
 		binding.defined = true
 		binding.static = nativeType(name, 0, staticType{kind: typeNum})
+	case "str":
+		binding.value = Value{kind: nativeKind, native: strNative}
+		binding.defined = true
+		binding.static = nativeType(name, 1, staticType{kind: typeStr})
 	case "HashMap":
 		binding.value = Value{kind: nativeKind, native: hashMapNative}
 		binding.defined = true
@@ -454,6 +464,12 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.IP++
 			slot := vm.StackTop - operands
+			if indexed && vm.Stack[slot].kind == stringKind {
+				// Arguments have run. Check the index before rejecting the call.
+				vm.truncateStack(slot + 2)
+				errorMessage = vm.stringRange(slot, instruction)
+				break
+			}
 			if indexed {
 				name = vm.Stack[slot+1]
 				// Remove the key, leaving the receiver followed by arguments.
@@ -495,6 +511,20 @@ func (vm *VM) run() InterpretResult {
 			} else {
 				errorMessage = vm.callValue(vm.Stack[slot], count, slot)
 			}
+		case OpSlice, OpSliceFrom:
+			operands := 2
+			if instruction == OpSlice {
+				operands++
+			}
+			if available < operands {
+				return InterpretRuntimeError
+			}
+			slot := vm.StackTop - operands
+			if vm.Stack[slot].kind != stringKind {
+				errorMessage = "Only strings can be sliced."
+				break
+			}
+			errorMessage = vm.stringRange(slot, instruction)
 		case OpGetProperty, OpGetPropertyLong, OpSetProperty, OpSetPropertyLong, OpGetIndex, OpSetIndex:
 			set := instruction == OpSetProperty || instruction == OpSetPropertyLong || instruction == OpSetIndex
 			indexed := instruction == OpGetIndex || instruction == OpSetIndex
@@ -530,6 +560,14 @@ func (vm *VM) run() InterpretResult {
 				if !frame.constantsInterned {
 					name = vm.intern(name.asString().text, false)
 				}
+			}
+			if indexed && receiver.kind == stringKind {
+				if set {
+					errorMessage = "Strings are immutable."
+				} else {
+					errorMessage = vm.stringRange(slot, instruction)
+				}
+				break
 			}
 			if indexed && receiver.kind == listKind {
 				list := receiver.asList()
@@ -654,6 +692,36 @@ func (vm *VM) run() InterpretResult {
 					binding.value = value
 				}
 			}
+		case OpClosure:
+			if available == 0 || vm.Stack[vm.StackTop-1].asFunction() == nil {
+				return InterpretRuntimeError
+			}
+			// Share the compiled code. Publish the instance first so local
+			// recursion captures the instance rather than the prototype.
+			top := &vm.Stack[vm.StackTop-1]
+			closure := *top.asFunction()
+			closure.captures = make([]Value, len(closure.sources))
+			top.ref = &closure
+			for i, source := range closure.sources {
+				if source.forwarded {
+					if frame.function == nil || source.slot >= len(frame.function.captures) {
+						return InterpretRuntimeError
+					}
+					closure.captures[i] = frame.function.captures[source.slot]
+				} else {
+					if frame.base+source.slot >= vm.StackTop {
+						return InterpretRuntimeError
+					}
+					closure.captures[i] = vm.Stack[frame.base+source.slot]
+				}
+			}
+		case OpGetCapture:
+			i, ok := vm.Chunk.readOperand(vm.IP, 3)
+			if !ok || frame.function == nil || i >= len(frame.function.captures) {
+				return InterpretRuntimeError
+			}
+			vm.IP += 3
+			vm.push(frame.function.captures[i])
 		case OpGetLocal, OpSetLocal, OpGetLocalLong, OpSetLocalLong:
 			operandBytes := 1
 			if instruction == OpGetLocalLong || instruction == OpSetLocalLong {
@@ -683,6 +751,13 @@ func (vm *VM) run() InterpretResult {
 				return InterpretRuntimeError
 			}
 			vm.push(vm.Stack[vm.StackTop-1])
+		case OpDupPair:
+			if available < 2 {
+				return InterpretRuntimeError
+			}
+			slot := vm.StackTop - 2
+			vm.push(vm.Stack[slot])
+			vm.push(vm.Stack[slot+1])
 		case OpEnterUse:
 			if available < 1 {
 				return InterpretRuntimeError
@@ -767,8 +842,6 @@ func (vm *VM) run() InterpretResult {
 			vm.truncateStack(vm.StackTop - count)
 			vm.push(Value{kind: listKind, ref: list})
 		case OpForEach:
-			// The loop keeps the list, the next position and the item in three
-			// adjacent locals.
 			slot, ok := vm.Chunk.readOperand(vm.IP, 3)
 			distance, jumpOK := vm.Chunk.readOperand(vm.IP+3, 2)
 			slot += frame.base
@@ -776,18 +849,37 @@ func (vm *VM) run() InterpretResult {
 				return InterpretRuntimeError
 			}
 			vm.IP += 5
-			if vm.Stack[slot].kind != listKind {
-				errorMessage = "Can only loop over a list."
-				break
+			source, cursor := vm.Stack[slot], &vm.Stack[slot+1]
+			switch source.kind {
+			case listKind:
+				items := source.asList().items
+				position := int(cursor.number)
+				if position >= len(items) {
+					vm.IP += distance
+					break
+				}
+				vm.Stack[slot+2] = items[position]
+				cursor.number++
+			case stringKind:
+				// Advance by bytes so each code point is decoded only once.
+				text := source.asString().text[int(cursor.number):]
+				_, width := utf8.DecodeRuneInString(text)
+				if width == 0 {
+					vm.IP += distance
+					break
+				}
+				vm.Stack[slot+2] = vm.intern(text[:width], true)
+				cursor.number += float64(width)
+			case hashMapKind:
+				key, found := source.asHashMap().nextKey(cursor)
+				if !found {
+					vm.IP += distance
+					break
+				}
+				vm.Stack[slot+2] = key
+			default:
+				errorMessage = iterationError
 			}
-			items := vm.Stack[slot].asList().items
-			position := int(vm.Stack[slot+1].number)
-			if position >= len(items) {
-				vm.IP += distance
-				break
-			}
-			vm.Stack[slot+1] = NumberValue(float64(position + 1))
-			vm.Stack[slot+2] = items[position]
 		case OpCheckType:
 			index, ok := vm.Chunk.readOperand(vm.IP, 3)
 			if !ok || index >= len(vm.Chunk.typeChecks) || available < 1 {
@@ -847,7 +939,7 @@ func (vm *VM) run() InterpretResult {
 			if errorMessage != "" {
 				vm.drop()
 			}
-		case OpEqual, OpNotEqual, OpAdd, OpSubtract, OpMultiply, OpDivide, OpLess, OpGreater, OpLessEqual, OpGreaterEqual:
+		case OpEqual, OpNotEqual, OpAdd, OpSubtract, OpMultiply, OpDivide, OpModulo, OpPower, OpLess, OpGreater, OpLessEqual, OpGreaterEqual:
 			if available < 2 {
 				return InterpretRuntimeError
 			}
@@ -858,6 +950,9 @@ func (vm *VM) run() InterpretResult {
 				*left = vm.concatenate(left.asString(), right.asString())
 			} else {
 				errorMessage = binaryOperation(instruction, left, right)
+				if errorMessage != "" && instruction == OpModulo && left.kind == numberKind && right.kind == numberKind {
+					vm.failureKind = "ArithmeticError"
+				}
 			}
 			vm.drop()
 			if errorMessage != "" {
@@ -945,6 +1040,51 @@ func (vm *VM) run() InterpretResult {
 	return InterpretRuntimeError
 }
 
+// Walk UTF-8 boundaries without allocating a rune array. Keep the source on
+// the stack until the result has been interned, since interning can collect.
+func (vm *VM) stringRange(slot int, op byte) string {
+	text := vm.Stack[slot].asString().text
+	vm.failureKind = "IndexError"
+	for _, bound := range vm.Stack[slot+1 : vm.StackTop] {
+		if bound.kind != numberKind || bound.number != math.Trunc(bound.number) {
+			return "String index or slice bound must be a whole number."
+		}
+		if bound.number < 0 || bound.number > float64(len(text)) {
+			return "String index or slice bound is out of range."
+		}
+	}
+	start := int(vm.Stack[slot+1].number)
+	end := start + 1
+	if op == OpSlice {
+		end = int(vm.Stack[slot+2].number)
+		if end < start {
+			return "String slice ends before it starts."
+		}
+	} else if op == OpSliceFrom {
+		end = start
+	}
+	lo, hi := 0, 0
+	for i := 0; i < end; i++ {
+		_, width := utf8.DecodeRuneInString(text[hi:])
+		if width == 0 {
+			return "String index or slice bound is out of range."
+		}
+		hi += width
+		if i < start {
+			lo = hi
+		}
+	}
+	if op == OpSliceFrom {
+		hi = len(text)
+	}
+	if op == OpInvokeIndex {
+		vm.failureKind = "TypeError"
+		return "Can only call functions and classes."
+	}
+	vm.replaceOperands(slot, vm.intern(text[lo:hi], true))
+	return ""
+}
+
 // unaryOperation and binaryOperation are shared by the VM and constant
 // folding, so a constant gets the same value or error it would at runtime.
 // The caller handles string concatenation, which allocates.
@@ -975,6 +1115,9 @@ func binaryOperation(instruction byte, left, right *Value) string {
 		}
 		return "Operands must be numbers."
 	}
+	if instruction == OpModulo && right.number == 0 {
+		return "Modulo by zero."
+	}
 	numericOperation(instruction, left, right.number)
 	return ""
 }
@@ -990,6 +1133,16 @@ func numericOperation(instruction byte, left *Value, b float64) {
 		left.number = a * b
 	case OpDivide:
 		left.number = a / b
+	case OpPower:
+		left.number = math.Pow(a, b)
+	case OpModulo:
+		r := math.Mod(a, b)
+		if r == 0 {
+			r = math.Copysign(0, b)
+		} else if (r < 0) != (b < 0) {
+			r += b
+		}
+		left.number = r
 	case OpLess:
 		*left = BoolValue(a < b)
 	case OpGreater:
@@ -1097,6 +1250,21 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 			return message
 		}
 	case nativeKind:
+		if callee.native == isMapNative || callee.native == sortedNative || callee.native == duplicateKeyNative {
+			var message string
+			result, message = collectionIntrinsic(callee.native, vm.Stack[slot+1:slot+1+count])
+			if message != "" {
+				return message
+			}
+			break
+		}
+		if callee.native == strNative {
+			if count != 1 {
+				return fmt.Sprintf("Expected 1 arguments but got %d.", count)
+			}
+			result = vm.intern(valueText(vm.Stack[slot+1]), false)
+			break
+		}
 		if callee.native == hashMapNative || callee.native == lenNative {
 			expected := 0
 			if callee.native == lenNative {
@@ -1114,8 +1282,10 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 					result = NumberValue(float64(value.asHashMap().size))
 				case listKind:
 					result = NumberValue(float64(len(value.asList().items)))
+				case stringKind:
+					result = NumberValue(float64(utf8.RuneCountInString(value.asString().text)))
 				default:
-					return "Argument to len must be a list or a HashMap."
+					return "Argument to len must be a string, list or HashMap."
 				}
 			}
 			break

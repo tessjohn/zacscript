@@ -28,7 +28,7 @@ func (p *parser) startsContract() bool {
 	switch look.ScanToken().Type {
 	case TokenLeftParen, TokenLeftBracket, TokenMinus:
 		return look.Start > p.scanner.Current
-	case TokenIdentifier, TokenThis, TokenTrue, TokenFalse, TokenNil, TokenBang, TokenNumber, TokenString, TokenSemicolon:
+	case TokenIdentifier, TokenThis, TokenTrue, TokenFalse, TokenNil, TokenBang, TokenNumber, TokenString, TokenStringStart, TokenSemicolon:
 		return true
 	}
 	return false
@@ -119,6 +119,9 @@ func (p *parser) contractVariable(name Token) bool {
 	}
 	_, constant := p.resolveConstant(name)
 	if constant || p.resolveLocal(name) >= 0 {
+		return false
+	}
+	if _, binding := p.capture(p.functionCompiler, name); binding != nil {
 		return false
 	}
 	if (name.Lexeme != "len" && name.Lexeme != "has") || !p.match(TokenLeftParen) {

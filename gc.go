@@ -159,6 +159,9 @@ func (vm *VM) visitRoots(visit func(Value)) {
 			for _, constant := range function.chunk.Constants.Values {
 				visitRoot(constant)
 			}
+			for _, captured := range function.captures {
+				visitRoot(captured)
+			}
 			continue
 		}
 		var table *Table
