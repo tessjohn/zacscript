@@ -12,3 +12,13 @@ switch (1) {
 var double = x => { return x * 2; }; // Error at '{': Expect expression.
 var settings = { verbose: true }; // Error at '{': Expect expression.
 print "the last line still compiles";
+
+// A failed declaration still declares its name, so later uses are fine.
+fun total(prices) {
+  var sum = sum + 1; // Error at 'sum': Can't read local variable in its own initializer.
+  return sum;
+}
+fun average(prices) {
+  var count = ; // Error at ';': Expect expression.
+  return count;
+}

@@ -554,6 +554,10 @@ func (p *parser) varDeclarationNamed(name Token) {
 	p.consume(TokenSemicolon, "Expect ';' after variable declaration.")
 	if !p.panicMode {
 		p.defineTypedVariable(name, typ)
+	} else if p.scopeDepth > 0 {
+		// The declaration failed, but the name exists. Later reads should
+		// not report it as still being in its own initializer.
+		p.locals[len(p.locals)-1].initialized = true
 	}
 }
 
