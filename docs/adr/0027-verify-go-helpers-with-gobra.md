@@ -70,9 +70,9 @@ The program printed `bad`. The helper can correctly return `verdictMaybe` while 
 
 ## SR-01 starts with the last declaration that ran
 
-For a fixed primitive global, only a successful declaration changes its active type. Compiling a later declaration or failing before it runs leaves the type alone. A failed write preserves the destination without undoing earlier successful writes. This proposal follows the [language guide](../language-specification.md) over the mixed-global implementation shortcut described in [ADR 0011](0011-add-optional-types.md).
+For a fixed primitive global, only a successful declaration changes its active type. Compiling a later declaration or failing before it runs leaves the type alone. A failed write preserves the destination without undoing earlier successful writes. [ADR 0011](0011-add-optional-types.md) specifies that `OP_DEFINE_GLOBAL` installs the type when it executes.
 
-First, replay these three cases through the real CLI. Confirm they fail on `3848283` and pass on the candidate fix.
+These three CLI cases failed on `3848283` and passed on `773f3b4`. The [CLI tests](../../main_test.go) cover the same rules.
 
 | Case | Expected result |
 | --- | --- |
