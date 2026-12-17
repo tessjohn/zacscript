@@ -13,6 +13,7 @@ var builtinExceptions = map[string]bool{
 
 type exceptionInfo struct {
 	message     string
+	suggestion  string
 	cause       *ObjInstance
 	automatic   bool
 	usedAsCause bool
@@ -301,6 +302,9 @@ func (err *ObjInstance) report(w io.Writer, excerpts bool) {
 		if len(trace) > 0 {
 			e := trace[0]
 			e.source.resolve(e.span, e.line).writeLocation(w, excerpts)
+		}
+		if info.suggestion != "" {
+			fmt.Fprintf(w, "Did you mean '%s'?\n", info.suggestion)
 		}
 		shared := 0
 		for shared < len(trace) && shared < len(parent) && trace[len(trace)-1-shared] == parent[len(parent)-1-shared] {

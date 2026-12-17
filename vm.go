@@ -51,6 +51,7 @@ type VM struct {
 	declarationsOnly bool
 	dispatchDepth    int
 	failureKind      string // Set by the failing operation, never inferred from its message.
+	failureHint      string
 	// Internal opt-in experiment. Set before the VM's first allocation;
 	// nil retains the synchronous collector and its allocation layout.
 	concurrent *concurrentCollector
@@ -187,7 +188,7 @@ func (vm *VM) interpretSource(source string, lint *globalLint) InterpretResult {
 		return InterpretCompileError
 	}
 	if lint != nil {
-		lint.warn(os.Stderr, &vm.globals)
+		lint.warn(os.Stderr, vm, chunk.source)
 	}
 	result := vm.interpretChunk(&chunk, true)
 	if result != InterpretOK {
@@ -657,7 +658,7 @@ func (vm *VM) run() InterpretResult {
 					result = instance.fields.slots[*hint].value
 				} else {
 					*hint ^= 1
-					result, errorMessage = instance.getProperty(name)
+					result, errorMessage = instance.getProperty(name, &vm.failureHint)
 				}
 				if errorMessage != "" {
 					vm.failureKind = "PropertyError"
@@ -680,6 +681,7 @@ func (vm *VM) run() InterpretResult {
 			binding := &vm.globals.bindings[id]
 			if instruction != OpDefineGlobal && !binding.defined {
 				vm.failureKind = "NameError"
+				vm.failureHint = vm.nameSuggestion(pc)
 				errorMessage = fmt.Sprintf("Undefined variable '%s'.", binding.name)
 				break
 			}
@@ -1049,6 +1051,8 @@ func (vm *VM) run() InterpretResult {
 			return InterpretRuntimeError
 		}
 		if errorMessage != "" {
+			hint := vm.failureHint
+			vm.failureHint = ""
 			if contract != "" {
 				vm.hadViolation = true
 				info := &exceptionInfo{fatal: true, message: "Contract violation: " + contract + ". " + errorMessage}
@@ -1059,7 +1063,7 @@ func (vm *VM) run() InterpretResult {
 				continue
 			}
 			id, ok := vm.globals.intern(vm.failureKind)
-			if !ok || !vm.propagate(&ObjInstance{class: vm.globals.bindings[id].value.asClass(), failure: &exceptionInfo{message: errorMessage}}) {
+			if !ok || !vm.propagate(&ObjInstance{class: vm.globals.bindings[id].value.asClass(), failure: &exceptionInfo{message: errorMessage, suggestion: hint}}) {
 				return InterpretRuntimeError
 			}
 		}
@@ -1465,7 +1469,7 @@ func (vm *VM) invoke(name Value, count, slot int) string {
 			}
 			return vm.callFunction(method.asFunction(), count, slot)
 		}
-		part, message := receiver.asInstance().forwardingTarget(name)
+		part, message := receiver.asInstance().forwardingTarget(name, true, &vm.failureHint)
 		if message != "" {
 			vm.failureKind = "PropertyError"
 			return message

@@ -31,6 +31,11 @@ func TestGlobalLint(t *testing.T) {
 		name, source, want string
 	}{
 		{
+			"scope snapshots do not leak between sibling blocks",
+			"{ var customerName; print custmerName; }\n{ var phoneNumber; print phoneNumer; }\nprint customerNme;",
+			"[line 1] Warning: Undefined global 'custmerName'. Did you mean 'customerName'?\n[line 2] Warning: Undefined global 'phoneNumer'. Did you mean 'phoneNumber'?\n[line 3] Warning: Undefined global 'customerNme'.\n",
+		},
+		{
 			"one warning per missing name",
 			"var ooops;\nprint oops;\nprint oops;\n",
 			"[line 2] Warning: Undefined global 'oops'. Did you mean 'ooops'?\n",
@@ -87,7 +92,7 @@ func TestGlobalLint(t *testing.T) {
 				t.Fatal("could not compile script")
 			}
 			var warnings bytes.Buffer
-			lint.warn(&warnings, &vm.globals)
+			lint.warn(&warnings, &vm, chunk.source)
 			if got := warnings.String(); got != test.want {
 				t.Errorf("warnings = %q, want %q", got, test.want)
 			}

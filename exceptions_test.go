@@ -34,6 +34,56 @@ func TestExceptionsCLI(t *testing.T) {
 		return out.String(), stderr.String()
 	}
 
+	const car = `class Engine { start() {} stop() {} }
+	class Car { delegate engine: Engine (start); init() { this.engine = Engine(); } }
+	var car = Car(); `
+	for _, tc := range []struct {
+		name, source, hint string
+		status             int
+	}{
+		{"enclosing name", `fun f(customerName) { fun g() { print custmerName; } g(); } f(1);`, "customerName", 70},
+		{"expired local", `{ var customerName; } print custmerName;`, "", 70},
+		{"local constant", `{ const LIMIT = 3; print LIMTI; }`, "LIMIT", 70},
+		{"assignment", `var customerName; custmerName = 1;`, "customerName", 70},
+		{"forward declaration", `var customerName; print custmerName; var custmerName;`, "", 70},
+		{"lazy builtin", `print HashMpa();`, "HashMap", 70},
+		{"constructor", `class Customer {} Custmer();`, "Customer", 70},
+		{"direct method", car + `car.engine.strat();`, "start", 70},
+		{"delegated method", car + `car.strat();`, "start", 70},
+		{"ambiguous method", car + `class Both { delegate a: Engine; delegate b: Engine; init() { this.a = Engine(); this.b = Engine(); } } Both().strat();`, "", 70},
+		{"shadowed on delegate", car + `car.engine.start = nil; car.strat();`, "", 70},
+		{"callable field", car + `fun charge() {} car.charge = charge; car.chagre();`, "charge", 70},
+		{"filtered method", car + `car.stpo();`, "", 70},
+		{"shadowed method", car + `car.start = nil; car.strat();`, "", 70},
+		{"field", car + `car.speed = 1; print car.speeed;`, "speed", 70},
+		{"overflow field", car + `car.x = 0; car.speed = 1; print car.speeed;`, "speed", 70},
+		{"deleted field", car + `car.speed = 1; delete(car, "speed"); print car.speeed;`, "", 70},
+		{"rethrow preserves hint", car + `car.speed = 1; begin { print car.speeed; } rescue PropertyError { delete(car, "speed"); raise; }`, "speed", 70},
+		{"handled name", `var customerName; begin { print custmerName; } rescue NameError(e) { assert e.message == "Undefined variable 'custmerName'."; }`, "", 0},
+		{"custom corrections", `exception Problem { init() { this.corrections = 1; } } assert Problem().corrections == 1;`, "", 0},
+		{"print typo", `prnit "hello";`, "print", 65},
+		{"return typo", `fun f() { retrun 1; }`, "return", 65},
+		{"no keyword for declared identifier", `var prnit; prnit "hi";`, "", 65},
+		{"retry then propagate", `var customerName; begin { print custmerName; } rescue NameError { retry(1); }`, "customerName", 70},
+		{"nested cause", `var customerName; begin { print custmerName; } rescue NameError { raise KeyError("missing"); }`, "customerName", 70},
+		{"no guess for explicit error", `var customerName; raise NameError("Undefined variable 'custmerName'.");`, "", 70},
+		{"short keyword", `fi (true) {}`, "if", 65},
+		{"for typo", `fr (;;) { break; }`, "for", 65},
+		{"valid identifier", `var prnit = 5; assert prnit == 5;`, "", 0},
+		{"no keyword after dot", car + `car.prnit();`, "", 70},
+	} {
+		t.Run("suggest/"+tc.name, func(t *testing.T) {
+			out, stderr := run(t, tc.source, tc.status)
+			want := 0
+			if tc.hint != "" {
+				want = 1
+			}
+			if out != "" || strings.Count(stderr, "Did you mean") != want || want == 1 && !strings.Contains(stderr, "Did you mean '"+tc.hint+"'?") {
+				t.Fatalf("want hint %q; stdout=%q stderr=%q", tc.hint, out, stderr)
+			}
+		})
+	}
+
 	for _, test := range []struct{ name, source, output string }{
 		{"class identity and handler scope", `
 			exception Missing { init(key) { this.key=key; } describe() { return this.key; } }

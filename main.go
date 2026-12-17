@@ -113,7 +113,7 @@ func runFile(vm *VM, path string, lintEnabled, check, emitGo bool) {
 			}
 		}
 		if lint != nil {
-			lint.warn(os.Stderr, &vm.globals)
+			lint.warn(os.Stderr, vm, chunk.source)
 		}
 		return
 	}

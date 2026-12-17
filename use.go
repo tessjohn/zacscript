@@ -55,7 +55,7 @@ func (p *parser) emitExits(depth, line int) {
 func lifecycleMethod(manager *ObjInstance, name string, arity int) (Value, string) {
 	key := StringValue(name)
 	for {
-		method, message := manager.getProperty(key)
+		method, message := manager.getProperty(key, nil)
 		if message != "" || method.kind != boundMethodKind {
 			return Value{}, "'use' requires a method named '" + name + "'."
 		}
@@ -73,7 +73,7 @@ func lifecycleMethod(manager *ObjInstance, name string, arity int) (Value, strin
 		if bound.receiver != manager || bound.forwardName != name {
 			return Value{}, "Invalid forwarded lifecycle method."
 		}
-		manager, message = manager.forwardingTarget(key)
+		manager, message = manager.forwardingTarget(key, false, nil)
 		if message != "" {
 			return Value{}, message
 		}

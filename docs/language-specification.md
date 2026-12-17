@@ -1263,6 +1263,8 @@ Stack trace:
 
 `Caused by` identifies explicit wrapping, `While handling` identifies an automatic cause, and `Cleanup also failed` identifies a release failure. Handled exceptions remain quiet. Tools parsing stderr should use the class header and location instead of the former generic runtime footer. Exit codes are unchanged.
 
+An undefined name or missing member can add a separate `Did you mean 'customerName'?` line after the location. Suggestions use visible names and the actual receiver. The compiler can also suggest a statement keyword when parsing fails, such as `print` for `prnit "Hi";`. The playground shows these syntax hints while editing and lookup hints when you run the program. A hint never edits source, changes `err.message` or adds a reserved exception property. See [ADR 0029](adr/0029-suggest-misspelled-names.md).
+
 These formatting and ordering details are observations of the current implementation, not claims that each was separately chosen as permanent language policy.
 
 Rule references: **OUT-01, ERR-05**.

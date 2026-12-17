@@ -27,15 +27,17 @@ const (
 
 type parser struct {
 	*functionCompiler
-	scanner    Scanner
-	current    Token
-	previous   Token
-	vm         *VM
-	lint       *globalLint
-	report     func(sourceSpan, string)
-	hadError   bool
-	panicMode  bool
-	classDepth int
+	scanner        Scanner
+	current        Token
+	previous       Token
+	vm             *VM
+	lint           *globalLint
+	report         func(sourceSpan, string)
+	statementStart Token
+	lookupScope    []string // Shared immutable prefixes of consecutive unresolved references.
+	hadError       bool
+	panicMode      bool
+	classDepth     int
 	// Only straight-line class bindings in this compilation are trusted.
 	// Calls and global writes invalidate them; no stale REPL state is retained.
 	knownClasses map[string]*ObjClass
@@ -192,6 +194,7 @@ func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, 
 		if p.startsDefer() {
 			break
 		}
+		p.statementStart = p.current
 		p.parsePrecedence(precAssignment)
 		if !p.panicMode && p.current.Type == TokenEOF {
 			p.advance()
@@ -202,6 +205,7 @@ func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, 
 			return p.finish(OpReturn)
 		}
 		p.consume(TokenSemicolon, "Expect end of expression.")
+		p.statementStart = Token{}
 		p.chunk.Write(OpPop, p.previous.Line)
 		if vm.declarationsOnly {
 			p.chunk.truncate(0)
@@ -237,6 +241,12 @@ func (p *parser) finish(opcode byte) bool {
 	}
 	for name := range p.globalUses {
 		p.vm.globals.bindings[p.vm.globals.ids[name]].referenced = true
+	}
+	// A read before a later declaration is not a spelling mistake.
+	for offset, ref := range p.chunk.source.lookups {
+		if p.definedGlobals[ref.name] {
+			delete(p.chunk.source.lookups, offset)
+		}
 	}
 	p.chunk.span = p.previous.sourceSpan
 	p.chunk.Write(opcode, p.previous.Line)
@@ -1057,8 +1067,10 @@ func (p *parser) statement() {
 		p.chunk.Write(OpPrint, p.previous.Line)
 		return
 	}
+	p.statementStart = p.current
 	p.parsePrecedence(precAssignment)
 	p.consume(TokenSemicolon, "Expect ';' after expression.")
+	p.statementStart = Token{}
 	p.chunk.Write(OpPop, p.previous.Line)
 }
 
@@ -1393,7 +1405,12 @@ func (p *parser) errorAt(token Token, message string) {
 	}
 	p.panicMode = true
 	p.hadError = true
+	hint := p.keywordHint(token)
 	if p.report != nil {
+		if hint != "" {
+			p.report(p.statementStart.sourceSpan, message+" "+hint)
+			return
+		}
 		p.report(token.sourceSpan, message)
 		return
 	}
@@ -1408,6 +1425,9 @@ func (p *parser) errorAt(token Token, message string) {
 	loc := p.chunk.source.location(token.sourceSpan)
 	fmt.Fprintf(os.Stderr, "[line %d] Error%s: %s\n", loc.line, location, message)
 	loc.writeLocation(os.Stderr, p.vm.excerpts)
+	if hint != "" {
+		fmt.Fprintln(os.Stderr, hint)
+	}
 }
 
 // ruleError reports a rule broken by code that parsed correctly. Parsing
@@ -1735,6 +1755,9 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 	p.chunk.globals = &p.vm.globals
 	p.chunk.span = name.sourceSpan
 	p.chunk.writeLongInstruction(opcode, id, name.Line)
+	if opcode != OpDefineGlobal && !p.definedGlobals[name.Lexeme] && !p.vm.globals.bindings[id].defined && p.report == nil {
+		p.rememberLookup(name, id)
+	}
 	if p.lint != nil {
 		if opcode == OpDefineGlobal {
 			p.lint.declarations[name.Lexeme] = struct{}{}

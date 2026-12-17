@@ -20,7 +20,8 @@ type byteRange struct{ start, end uint32 }
 type sourceFile struct {
 	path, text    string
 	starts        []int
-	continuations []uint32 // Extra UTF-8 bytes, absent for ASCII input.
+	continuations []uint32              // Extra UTF-8 bytes, absent for ASCII input.
+	lookups       map[uint32]nameLookup // Unresolved global references, keyed by source offset.
 }
 
 func newSourceFile(path, text string) *sourceFile {

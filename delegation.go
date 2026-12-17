@@ -191,7 +191,7 @@ func (c *ObjClass) ambiguity(name string, paths []string) string {
 	return fmt.Sprintf("%s delegates %s to %s. Define %s in %s, or call %s directly.", c.name.text, name, parts, name, c.name.text, strings.Join(calls, " or "))
 }
 
-func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string) {
+func (instance *ObjInstance) forwardingTarget(name Value, call bool, suggestion *string) (*ObjInstance, string) {
 	c, text := instance.class, name.asString().text
 	r := c.resolve(text)
 	if len(r.paths) > 1 {
@@ -216,6 +216,11 @@ func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string)
 			}
 		}
 	}
+	// Only a genuine miss needs spelling help. Keep the more specific
+	// delegation and initialization diagnostics above intact.
+	if suggestion != nil {
+		*suggestion = instance.propertySuggestion(text, call)
+	}
 	if len(c.delegates) == 1 && text != "init" {
 		d := c.delegates[0]
 		return nil, fmt.Sprintf("%s delegates %s to %s, but %s has no method %s.", c.name.text, text, d.field, d.typeName, text)
@@ -230,7 +235,7 @@ func (instance *ObjInstance) forwardingTarget(name Value) (*ObjInstance, string)
 	return nil, fmt.Sprintf("Undefined property '%s'.", text)
 }
 
-func (instance *ObjInstance) getProperty(name Value) (Value, string) {
+func (instance *ObjInstance) getProperty(name Value, suggestion *string) (Value, string) {
 	if instance.failure != nil && diagnosticField(name.asString().text) {
 		return instance.diagnostic(name.asString().text), ""
 	}
@@ -243,7 +248,7 @@ func (instance *ObjInstance) getProperty(name Value) (Value, string) {
 		}
 		return Value{kind: boundMethodKind, ref: &ObjBoundMethod{receiver: instance, method: method.asFunction()}}, ""
 	}
-	if _, message := instance.forwardingTarget(name); message != "" {
+	if _, message := instance.forwardingTarget(name, false, suggestion); message != "" {
 		return Value{}, message
 	}
 	return Value{kind: boundMethodKind, ref: &ObjBoundMethod{receiver: instance, forwardName: name.asString().text}}, ""

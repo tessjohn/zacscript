@@ -20,6 +20,9 @@ test('live errors track the current lesson and never run the draft', async ({ pa
   await page.click('#previous');
   await expect(error).toHaveText(';');
   const analysis = page.workers().find(worker => worker.url().endsWith('/analysis-worker.js'));
+  expect(await analysis.evaluate(() => self.analyzeDraft('print "🪴"; prnit "hi";'))).toEqual([
+    { from: 12, to: 17, severity: 'error', message: "Expect ';' after expression. Did you mean 'print'?" },
+  ]);
   expect(await analysis.evaluate(() => self.analyzeDraft('print 42; while (true) {}'))).toEqual([]);
   await edit('print 42; while (true) {}');
   await expect(error).toHaveCount(0);

@@ -55,6 +55,9 @@ test('diagnostics, interruption and fresh runs', async ({ page }) => {
   await run(page, 'print ;');
   await expect(status).toHaveText('Compile error');
   await expect(output).toContainText('main.zac:1:');
+  await run(page, 'var customerName = "Zac"; print custmerName;');
+  await expect(status).toHaveText('Runtime error');
+  await expect(output).toContainText("Did you mean 'customerName'?");
   await run(page, 'var x = 42; print x; while (true) {}');
   await expect(output).toHaveText('42');
   await page.click('#stop');
