@@ -1,0 +1,15 @@
+// Zacscript has no inheritance, so super is an ordinary name.
+var super = "variable";
+print super; // expect: variable
+
+fun twice(super) { return super * 2; }
+print twice(4); // expect: 8
+
+class Team {
+  init() { this.super = "field"; }
+  super() { return "method"; }
+}
+var team = Team();
+print team.super; // expect: field
+delete(team, "super");
+print team.super(); // expect: method

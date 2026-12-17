@@ -179,7 +179,7 @@ Whitespace separates tokens and is otherwise ignored. `//` starts a comment that
 
 `and` `assert` `begin` `break` `case` `class` `const` `default` `delegate` `else` `exception` `false` `for` `fun` `if` `ignore` `in` `next` `nil` `or` `print` `raise` `rescue` `retry` `return` `switch` `this` `true` `use` `var` `while`
 
-Lox reserves `super`, and Zacscript does not. Zacscript reserves `next`, so a linked-list field cannot use that name.
+Lox reserves `super`. Zacscript has no inheritance, so `super` is an ordinary name for a variable, parameter, field, method or function. Zacscript reserves `next`, so a linked-list field cannot use that name.
 
 **Contextual words** are ordinary identifiers except in one position:
 

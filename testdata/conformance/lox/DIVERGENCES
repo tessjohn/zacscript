@@ -1,38 +1,38 @@
 # Upstream Crafting Interpreters fixtures that Zacscript fails, one per line:
 # path, then why. TestConformance fails if a listed fixture starts passing.
 
-class/inherit_self.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-class/inherited_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-class/local_inherit_other.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-class/local_inherit_self.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/constructor.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/inherit_from_function.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/inherit_from_nil.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/inherit_from_number.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/inherit_methods.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/parenthesized_superclass.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-inheritance/set_fields_from_base_class.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-regression/394.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/bound_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/call_other_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/call_same_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/closure.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/constructor.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/extra_arguments.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/indirectly_inherited.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/missing_arguments.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/no_superclass_bind.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/no_superclass_call.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/no_superclass_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/parenthesized.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/reassign_superclass.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/super_at_top_level.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/super_in_closure_in_inherited_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/super_in_inherited_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/super_in_top_level_function.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/super_without_dot.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/super_without_name.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
-super/this_in_superclass_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+class/inherit_self.lox No inheritance: classes use `delegate` instead (ADR 0009).
+class/inherited_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+class/local_inherit_other.lox No inheritance: classes use `delegate` instead (ADR 0009).
+class/local_inherit_self.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/constructor.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/inherit_from_function.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/inherit_from_nil.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/inherit_from_number.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/inherit_methods.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/parenthesized_superclass.lox No inheritance: classes use `delegate` instead (ADR 0009).
+inheritance/set_fields_from_base_class.lox No inheritance: classes use `delegate` instead (ADR 0009).
+regression/394.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/bound_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/call_other_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/call_same_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/closure.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/constructor.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/extra_arguments.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/indirectly_inherited.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/missing_arguments.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/no_superclass_bind.lox `super` is an ordinary name, so this compiles. Reading it raises NameError only if the line runs and nothing defines it.
+super/no_superclass_call.lox `super` is an ordinary name, so this compiles. Reading it raises NameError only if the line runs and nothing defines it.
+super/no_superclass_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/parenthesized.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/reassign_superclass.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/super_at_top_level.lox `super` is an ordinary name, so this compiles. Reading it raises NameError only if the line runs and nothing defines it.
+super/super_in_closure_in_inherited_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/super_in_inherited_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/super_in_top_level_function.lox `super` is an ordinary name, so this compiles. Reading it raises NameError only if the line runs and nothing defines it.
+super/super_without_dot.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/super_without_name.lox No inheritance: classes use `delegate` instead (ADR 0009).
+super/this_in_superclass_method.lox No inheritance: classes use `delegate` instead (ADR 0009).
 closure/assign_to_closure.lox Closures cannot assign to or capture a reassigned local (ADR 0025).
 for/closure_in_body.lox Closures cannot assign to or capture a reassigned local (ADR 0025).
 regression/40.lox Closures cannot assign to or capture a reassigned local (ADR 0025).
