@@ -1,0 +1,2 @@
+var xs = [1];
+defer pop(xs); // Error at 'defer': Cannot defer a call outside a function.

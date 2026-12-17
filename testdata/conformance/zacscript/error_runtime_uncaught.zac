@@ -1,0 +1,3 @@
+exception Offline;
+print "before"; // expect: before
+raise Offline("printer offline"); // expect runtime error: Offline: printer offline

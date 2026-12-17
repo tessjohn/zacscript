@@ -1,0 +1,2 @@
+// A program that is one expression without ';' prints its value.
+(1 + 2) * 7 // expect: 21

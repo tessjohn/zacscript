@@ -1,0 +1,87 @@
+# Upstream Crafting Interpreters fixtures that Zacscript fails, one per line:
+# path, then why. TestConformance fails if a listed fixture starts passing.
+
+class/inherit_self.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+class/inherited_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+class/local_inherit_other.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+class/local_inherit_self.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/constructor.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/inherit_from_function.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/inherit_from_nil.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/inherit_from_number.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/inherit_methods.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/parenthesized_superclass.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+inheritance/set_fields_from_base_class.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+regression/394.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/bound_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/call_other_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/call_same_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/closure.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/constructor.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/extra_arguments.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/indirectly_inherited.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/missing_arguments.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/no_superclass_bind.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/no_superclass_call.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/no_superclass_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/parenthesized.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/reassign_superclass.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/super_at_top_level.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/super_in_closure_in_inherited_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/super_in_inherited_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/super_in_top_level_function.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/super_without_dot.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/super_without_name.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+super/this_in_superclass_method.lox No inheritance: classes use `delegate` instead, and `super` has no meaning (ADR 0009).
+closure/assign_to_closure.lox Closures cannot assign to or capture a reassigned local (ADR 0025).
+for/closure_in_body.lox Closures cannot assign to or capture a reassigned local (ADR 0025).
+regression/40.lox Closures cannot assign to or capture a reassigned local (ADR 0025).
+for/scope.lox A variable keeps the type of its first value (ADR 0011).
+logical_operator/and.lox A variable keeps the type of its first value (ADR 0011).
+logical_operator/or.lox A variable keeps the type of its first value (ADR 0011).
+operator/add_bool_nil.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/add_bool_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/add_bool_string.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/add_nil_nil.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/add_num_nil.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/add_string_nil.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/divide_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/divide_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/greater_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/greater_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/greater_or_equal_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/greater_or_equal_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/less_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/less_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/less_or_equal_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/less_or_equal_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/multiply_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/multiply_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/negate_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/subtract_nonnum_num.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+operator/subtract_num_nonnum.lox Operand types known at compile time are compile errors, not runtime errors (ADR 0011).
+function/extra_arguments.lox Calls to known functions check argument counts at compile time.
+function/missing_arguments.lox Calls to known functions check argument counts at compile time.
+for/fun_in_body.lox `fun` starts an anonymous function expression, so the error names the next token.
+if/fun_in_else.lox `fun` starts an anonymous function expression, so the error names the next token.
+if/fun_in_then.lox `fun` starts an anonymous function expression, so the error names the next token.
+while/fun_in_body.lox `fun` starts an anonymous function expression, so the error names the next token.
+constructor/return_value.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+function/too_many_arguments.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+function/too_many_parameters.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+method/too_many_arguments.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+return/at_top_level.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+this/this_at_top_level.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+this/this_in_top_level_function.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+variable/use_local_in_initializer.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
+limit/no_reuse_constants.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
+limit/too_many_constants.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
+limit/too_many_locals.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
+limit/too_many_upvalues.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
+limit/loop_too_large.lox Reports an oversized loop at its `while` keyword, not at the closing brace.
+function/body_must_be_block.lox Recovery: stops after the first error where clox reports a follow-on error at end of file.
+function/missing_comma_in_parameters.lox Recovery: stops after the first error where clox reports a follow-on error at end of file.
+for/statement_condition.lox Recovery: reports an extra follow-on error on the same line.
+for/statement_increment.lox Recovery: reports an extra follow-on error on the same line.
+for/statement_initializer.lox Recovery: reports an extra follow-on error on the same line.
+method/too_many_parameters.lox Recovery: reports an extra follow-on error after the parameter limit, also worded "Cannot".

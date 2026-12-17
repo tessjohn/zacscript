@@ -1,0 +1,5 @@
+exception Offline;
+begin {
+  raise Offline("x");
+} rescue Offline { // Error at 'rescue': EH001: Empty rescue. Recover, propagate, or explicitly ignore a named exception.
+}

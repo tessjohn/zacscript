@@ -1,0 +1,31 @@
+fun fib(n: num): num {
+  if (n < 2) return n;
+  return fib(n - 1) + fib(n - 2);
+}
+print fib(15); // expect: 610
+
+fun nothing() {}
+print nothing(); // expect: nil
+
+var inc = fun (x: num): num { return x + 1; };
+print inc(1); // expect: 2
+print (fun (x) { return x * 3; })(2); // expect: 6
+
+var seven = () => 7;
+var double = x => x * 2;
+var add = (x, y) => x + y;
+print seven(); // expect: 7
+print double(4); // expect: 8
+print add(2, 3); // expect: 5
+
+// Closures capture locals that are never reassigned.
+fun atLeast(minimum) { return score => score >= minimum; }
+var passes = atLeast(70);
+print passes(75); // expect: true
+print passes(65); // expect: false
+var curried = x => y => x - y;
+print curried(10)(3); // expect: 7
+
+fun apply(f, value) { return f(value); }
+print apply(double, 21); // expect: 42
+print fib; // expect: <fn fib>

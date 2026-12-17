@@ -1,0 +1,2 @@
+class Base {}
+class Derived < Base {} // Error at '<': Expect '{' before class body.

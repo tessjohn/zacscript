@@ -1,0 +1,66 @@
+exception Offline;
+exception Jammed;
+exception family PrinterFailure { Offline, Jammed }
+
+// retry(2) reruns the protected body at most twice more, then the original
+// exception propagates.
+var attempts = 0;
+fun printReceipt() {
+  begin {
+    attempts += 1;
+    raise Offline("still offline");
+  } rescue Offline {
+    retry(2);
+  }
+}
+begin {
+  printReceipt();
+} rescue PrinterFailure (err) {
+  print err.kind; // expect: Offline
+  print err.message; // expect: still offline
+}
+print attempts; // expect: 3
+
+// A rescue handles only what it names; the rest goes to the caller.
+fun jam() {
+  begin {
+    raise Jammed("sheet 4");
+  } rescue Offline {
+    print "never";
+  }
+}
+begin {
+  jam();
+} rescue Jammed, Offline (err) {
+  print err.message; // expect: sheet 4
+}
+
+// A bare raise rethrows; a new raise can keep the original as its cause.
+begin {
+  begin {
+    raise Offline("first");
+  } rescue Offline (err) {
+    raise Jammed("second", err);
+  }
+} rescue Jammed (err) {
+  print err.cause.message; // expect: first
+}
+
+// Built-in runtime errors are exceptions too.
+begin {
+  print [1][3];
+} rescue IndexError (err) {
+  print err.kind; // expect: IndexError
+}
+
+begin {
+  raise Offline("ignored on purpose");
+} rescue Offline {
+  ignore;
+}
+
+begin {
+  print undefinedName;
+} rescue {
+  print "catch-all"; // expect: catch-all
+}

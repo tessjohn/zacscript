@@ -1,0 +1,4 @@
+fun counter() {
+  var n = 0;
+  return () => n += 1; // Error at 'n': Cannot assign to captured variable 'n'.
+}

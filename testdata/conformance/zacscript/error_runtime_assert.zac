@@ -1,0 +1,2 @@
+var stock = 0;
+assert stock > 0; // expect runtime error: AssertionError: Assertion failed: stock > 0.

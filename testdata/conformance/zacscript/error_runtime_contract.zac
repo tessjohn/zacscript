@@ -1,0 +1,7 @@
+// flags: -contracts
+fun withdraw(cents: num) {
+  require cents > 0; // expect runtime error: ContractViolation: Contract violation: require cents > 0. Condition was false.
+  return cents;
+}
+print withdraw(5); // expect: 5
+withdraw(-1);

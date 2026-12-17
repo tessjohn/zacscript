@@ -1,0 +1,4 @@
+// At most 63 user calls can be active at once.
+fun depth(n) { if (n == 0) return 0; return 1 + depth(n - 1); } // expect runtime error: StackOverflowError: Stack overflow.
+print depth(62); // expect: 62
+print depth(63);

@@ -1,0 +1,31 @@
+// Deferred calls run newest first when the function exits, after its
+// arguments were evaluated at the defer statement.
+fun say(text) { print text; }
+fun visit(path, name) {
+  push(path, name);
+  defer pop(path);
+  defer say("leaving " + name);
+  if (len(path) == 1) return name;
+  return path[0] + "/" + name;
+}
+var path = ["home"];
+print visit(path, "tessy");
+// expect: leaving tessy
+// expect: home/tessy
+print path; // expect: ["home"]
+
+exception Boom;
+fun fails() {
+  defer say("cleanup still runs");
+  raise Boom("boom");
+}
+begin {
+  fails();
+} rescue Boom (err) {
+  print err.message;
+}
+// expect: cleanup still runs
+// expect: boom
+
+fun defer(x) { return x * 2; }
+print defer(4); // expect: 8

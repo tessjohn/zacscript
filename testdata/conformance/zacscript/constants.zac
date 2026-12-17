@@ -1,0 +1,10 @@
+const SECONDS = 60;
+const DAY = SECONDS * 60 * 24;
+const GREETING = "Hello" + ", Zac";
+print DAY; // expect: 86400
+print GREETING; // expect: Hello, Zac
+{
+  const SECONDS = 1;
+  print SECONDS; // expect: 1
+}
+print SECONDS; // expect: 60

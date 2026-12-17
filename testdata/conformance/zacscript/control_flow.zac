@@ -1,0 +1,41 @@
+if (false) print "no"; else if (nil) print "no"; else print "else if"; // expect: else if
+if (true) if (false) print "no"; else print "dangling else binds inner"; // expect: dangling else binds inner
+
+fun size(n) {
+  switch (n) {
+    case 0: return "none";
+    case 1:
+      print "one case";
+      return "one";
+    default: return "many";
+  }
+}
+print size(0); // expect: none
+print size(1);
+// expect: one case
+// expect: one
+print size(7); // expect: many
+
+var i = 0;
+while (i < 3) i += 1;
+print i; // expect: 3
+
+var total = 0;
+for (var k = 0; k < 10; k += 1) {
+  if (k == 2) next;
+  if (k == 5) break;
+  total += k;
+}
+print total; // expect: 8
+
+var j = 0;
+for (; j < 2;) j += 1;
+print j; // expect: 2
+
+for (var item in [3, 4]) print item;
+// expect: 3
+// expect: 4
+
+var m = HashMap();
+m["only"] = 1;
+for (var key in m) print key; // expect: only

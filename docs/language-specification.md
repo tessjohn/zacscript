@@ -2,7 +2,7 @@
 
 **This is the rulebook for the Zacscript you can run today.** It explains what you can write, what it means, and what is not supported yet.
 
-Start with the examples. Read the precise details and testing notes at the end when you need them. Nothing in this guide changes how the interpreter works.
+Start with the examples. Read the precise details and testing notes at the end when you need them. Nothing in this guide changes how the interpreter works. The exact syntax is in the [grammar](grammar.md).
 
 **Find a topic:**
 
@@ -1323,7 +1323,7 @@ Rule references: **MEM-01, MEM-02**. Design details: [synchronous GC](adr/0004-a
 
 ## For maintainers: scope and test evidence
 
-This guide describes the implementation at [commit bc11111](https://github.com/tesssie/zacscript/commit/bc11111961cc35ffc434a124c54cb69a33171b5e), with the accompanying smoke test, plus constants from [ADR 0006](adr/0006-add-constants.md), assertions from [ADR 0010](adr/0010-add-assertions.md), tests in comments from [ADR 0012](adr/0012-add-tests-in-comments.md), phase 1 types from [ADR 0011](adr/0011-add-optional-types.md), lists from [ADR 0013](adr/0013-add-lists.md), conditional expressions from [ADR 0007](adr/0007-add-conditional-expressions.md), the comment syntax from [ADR 0008](adr/0008-add-block-comments-and-shebang.md) and phase 1 forwarding from [ADR 0009](adr/0009-add-delegation.md). It is not a complete formal grammar or a promise of full Lox compatibility. The earlier Chapter 14–16 notes and unpublished learning-thread drafts describe older behavior or proposals, not the current supported language.
+This guide describes the implementation at [commit bc11111](https://github.com/tesssie/zacscript/commit/bc11111961cc35ffc434a124c54cb69a33171b5e), with the accompanying smoke test, plus constants from [ADR 0006](adr/0006-add-constants.md), assertions from [ADR 0010](adr/0010-add-assertions.md), tests in comments from [ADR 0012](adr/0012-add-tests-in-comments.md), phase 1 types from [ADR 0011](adr/0011-add-optional-types.md), lists from [ADR 0013](adr/0013-add-lists.md), conditional expressions from [ADR 0007](adr/0007-add-conditional-expressions.md), the comment syntax from [ADR 0008](adr/0008-add-block-comments-and-shebang.md) and phase 1 forwarding from [ADR 0009](adr/0009-add-delegation.md). The [grammar](grammar.md) gives the complete syntax. This guide is not a promise of full Lox compatibility. The earlier Chapter 14–16 notes and unpublished learning-thread drafts describe older behavior or proposals, not the current supported language.
 
 The **50 rule identifiers** from the earlier reference are preserved in the relevant sections for test mapping. LEX-07 to LEX-09 cover comments, OBJ-06 to OBJ-10 cover forwarding, EVAL-04 and EVAL-05 cover conditional expressions, CONST-01 to CONST-05 cover constants, ASSERT-01 and ASSERT-02 cover assertions, TEST-01 to TEST-03 cover tests in comments, TYPE-01 to TYPE-04 cover types, and LIST-01 to LIST-04 cover lists, for 78 in total. They do not mean every boundary or interaction is tested. “Current observation” also does not mean “deliberate language difference.” Investigate unexpected behavior before treating it as a permanent rule.
 
@@ -1333,6 +1333,7 @@ Existing test entry points:
 |---|---|
 | Source tokens, comments, escapes, string conversion and interpolation | `TestScannerTokens`, `TestScannerKeywords`, `TestScannerInterpolation`, `TestStringsCLI` |
 | Language behavior and actual CLI | Named cases in `TestCLI`; `testdata/smoke.zac` |
+| Grammar coverage and Lox conformance | `TestConformance`; `testdata/conformance` |
 | Functions, objects and wide indexes | `TestVMFunctionChunks`, `TestVMFunctionConstantWidths`, `TestVMClassPropertyConstantWidths` |
 | Forwarding, replacement, ambiguity and contracts | `TestDelegationCLI`, `TestVMDelegationAcrossInputs`, `TestVMDelegateOperandWidths`, `TestVMGCDelegates` |
 | HashMaps and underlying tables | `TestVMHashMapMatchesGoMap`, `TestTableMatchesGoMap`, `TestTablePrimitiveKeys` |
@@ -1346,9 +1347,9 @@ Existing test entry points:
 | Limits and constants | Argument/local/jump/frame cases in `TestCLI`; `TestChunkWriteConstant` |
 | Memory preservation and reclamation | `gc_test.go`, `concurrent_gc_test.go`, `TestVMCollectsDiscardedStrings` |
 
-The smoke script checks 70 conditions and runs through `TestCLI`. The exploratory upstream runner passed 183 selected Lox fixtures, not the whole corpus; it does not verify compile-error messages/locations and is not yet a maintained repository command.
+The smoke script checks 70 conditions and runs through `TestCLI`. `TestConformance` runs the [conformance suite](../testdata/conformance/README.md): Zacscript's own fixtures and the Crafting Interpreters Lox corpus, checking output, compile-error messages and lines, runtime errors and exit codes. Every Lox fixture passes unless its `DIVERGENCES` file lists it with a reason.
 
-GitHub Actions runs vet, the full Go test suite and race checks on pushes and pull requests. Still needed: a reviewed test mapping for every rule, stronger diagnostic checks, bounded fuzz targets and the complete upstream-corpus inventory. Code coverage and this guide do not prove complete language conformance.
+GitHub Actions runs vet, the full Go test suite and race checks on pushes and pull requests. Still needed: a reviewed test mapping for every rule, stronger diagnostic checks and bounded fuzz targets. Code coverage and this guide do not prove complete language conformance.
 
 Run existing checks from the repository root:
 

@@ -1,0 +1,15 @@
+#!/usr/bin/env zacscript
+// The first-line shebang is ignored, and later line numbers still count it.
+/* A block comment
+   ends at the first */ print "after block"; // expect: after block
+/// assert 1 + 1 == 2;
+print 12.5 + 0.5; // expect: 13
+var _under_score9 = "identifiers take letters, digits and _";
+print _under_score9; // expect: identifiers take letters, digits and _
+print "tab\there"; // expect: tab	here
+print "quote \" and backslash \\"; // expect: quote " and backslash \
+print "kept \q"; // expect: kept \q
+print "\${not} interpolated"; // expect: ${not} interpolated
+print "two
+lines"; // expect: two
+// expect: lines

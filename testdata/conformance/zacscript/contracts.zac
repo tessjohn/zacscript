@@ -1,0 +1,18 @@
+// flags: -contracts
+class Account {
+  init(cents: num) { this.balance = cents; }
+
+  withdraw(cents: num): bool {
+    require cents > 0;
+    ensure this.balance == old(this.balance) - (result ? cents : 0);
+    if (cents > this.balance) return false;
+    this.balance -= cents;
+    return true;
+  }
+}
+
+var wallet = Account(500);
+print wallet.withdraw(125); // expect: true
+print wallet.withdraw(400); // expect: false
+print wallet.balance; // expect: 375
+assert wallet.balance == 375, "balance survives a declined withdrawal";

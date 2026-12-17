@@ -1,0 +1,4 @@
+fun half(x: num): num { return x / 2; }
+var box = HashMap();
+box["value"] = "text";
+print half(box["value"]); // expect runtime error: TypeError: half expects x to be num, got str.

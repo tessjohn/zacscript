@@ -1,0 +1,29 @@
+class Engine {
+  init(speed) { this.speed = speed; }
+  accelerate(by) {
+    this.speed += by;
+    return this.speed;
+  }
+  hum() { return "hum"; }
+}
+
+class Car {
+  delegate engine: Engine (accelerate);
+  init(engine) { this.engine = engine; }
+}
+
+var car = Car(Engine(40));
+print car.accelerate(10); // expect: 50
+print car.engine.speed; // expect: 50
+
+class Electric {
+  accelerate(by) { return "silent " + str(by); }
+}
+car.engine = Electric();
+print car.accelerate(5); // expect: silent 5
+
+begin {
+  car.hum();
+} rescue PropertyError {
+  print "hum is not forwarded"; // expect: hum is not forwarded
+}

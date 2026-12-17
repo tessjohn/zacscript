@@ -1,0 +1,2 @@
+var count = 1;
+count = "many"; // Error at 'count': count is num, so it cannot hold str.

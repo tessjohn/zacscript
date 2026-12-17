@@ -1,0 +1,20 @@
+class Counter {
+  init(start) { this.count = start; }
+  add(n) {
+    this.count += n;
+    return this;
+  }
+}
+var c = Counter(1);
+print c.add(2).add(3).count; // expect: 6
+var saved = c.add;
+saved(4);
+print c.count; // expect: 10
+print c; // expect: Counter instance
+print Counter; // expect: Counter
+
+c.label = "extra field";
+print c["lab" + "el"]; // expect: extra field
+print hasField(c, "label"); // expect: true
+print delete(c, "label"); // expect: true
+print hasField(c, "label"); // expect: false

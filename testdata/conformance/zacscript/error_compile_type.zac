@@ -1,0 +1,2 @@
+fun twice(x: num): num { return x * 2; }
+print twice("hi"); // Error at '"hi"': twice expects x to be num, got str.

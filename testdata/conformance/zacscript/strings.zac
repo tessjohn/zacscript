@@ -1,0 +1,15 @@
+var drink = "tea";
+var steep = 3;
+print "${drink} in ${steep + 2} minutes"; // expect: tea in 5 minutes
+print "outer ${"inner ${1 + 1}"} done"; // expect: outer inner 2 done
+print "Score: " + str(1000000); // expect: Score: 1000000
+var text = "a茶😀z";
+print len(text); // expect: 4
+print text[2]; // expect: 😀
+print text[1:3]; // expect: 茶😀
+print text[:2]; // expect: a茶
+print text[2:]; // expect: 😀z
+print "ab" + "cd" == "abcd"; // expect: true
+for (var c in "hi") print c;
+// expect: h
+// expect: i

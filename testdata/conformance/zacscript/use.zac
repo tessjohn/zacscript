@@ -1,0 +1,32 @@
+class Lock {
+  init(name) { this.name = name; }
+  acquire() {
+    print "acquire " + this.name;
+    return this.name;
+  }
+  release(error) {
+    print "release " + this.name + " " + str(error != nil);
+  }
+}
+
+use Lock("a") as held {
+  print "holding " + held;
+}
+// expect: acquire a
+// expect: holding a
+// expect: release a false
+
+begin {
+  use Lock("outer") {
+    use Lock("inner") {
+      print [][0];
+    }
+  }
+} rescue IndexError {
+  print "rescued after cleanup";
+}
+// expect: acquire outer
+// expect: acquire inner
+// expect: release inner true
+// expect: release outer true
+// expect: rescued after cleanup
