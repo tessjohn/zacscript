@@ -1,8 +1,154 @@
 # Zacscript
 
-The current interpreter supports user-defined functions, [closures](docs/adr/0025-read-only-closures.md), recursion, return statements, class methods, `this`, initializers, bound-method values, method forwarding with `delegate`, conditional expressions with `?:`, constants with `const`, types the TypeScript way (inferred, with optional annotations), lists, HashMaps, assertions with `assert` and tests in `///` comments run with `-test`. See [Calls and functions](docs/functions.md) for examples, limits, GC integration, the [HashMap API](docs/functions.md#hashmaps) and [collection callbacks](docs/functions.md#collection-callbacks). Run a script with `go run . path/to/script.zac`, or use `go run .` for the line-oriented REPL.
+**Some people inspire poetry. Zac inspired a programming language. Naturally, it supports delegation.**
+
+[Try the playground](#try-zacscript-in-your-browser) · [Write your first program](#get-started) · [Read the language guide](docs/language-specification.md)
+
+## 1. No inheritance. Just delegation.
+
+Zac is very good at delegation. So even before I knew how to implement a class, I had a question. Do I really have to implement inheritance? Can't I just delegate?
+
+Say I want my car to go 10 km/h faster. I ask the car. The car asks the engine.
+
+```javascript
+class Car {
+  delegate engine: Engine (accelerate);
+  init(engine) { this.engine = engine; }
+}
+```
+
+That's the entire `Car` class. It names the part and the job. I can replace the engine without rewriting the car. Zacscript checks that the replacement has an `accelerate` method. So far, so good.
+
+[Read the delegation design on GitHub (ADR 0009)](docs/adr/0009-add-delegation.md) for why Zacscript chose forwarding and what happens when two parts offer to do the same job.
+
+## 2. Trust but verify.
+
+Zac used to say this all the time. So I delegated the work to the engine. Then I delegated the checking to Zacscript.
+
+- [Contracts](docs/adr/0014-add-function-contracts.md) borrow `require` and `ensure` from Eiffel's [Design by Contract](https://archive.eiffel.com/doc/manuals/technology/contract/). I have to keep my end of the bargain too.
+- [TypeScript-style type inference](docs/adr/0011-add-optional-types.md) catches a wrong type. A perfectly good number can still be the wrong answer.
+- [Assertions](docs/adr/0010-add-assertions.md) check what I expect. Turning off contracts doesn't turn off `assert`.
+- [Rust-style documentation tests](docs/adr/0012-add-tests-in-comments.md) let `-test` run examples in `///` comments. Even the comments have to tell the truth.
+- [List bounds checks](docs/adr/0013-add-lists.md) raise an error if I ask for a fourth item in a list of three.
+
+Back to the car. We're doing 40. I ask for another 10 km/h. The engine says we're doing 50. Are we?
+
+```javascript
+require by > 0;                             // Did I ask for an increase?
+ensure this.speed == old(this.speed) + by;  // Did I get the increase I asked for?
+ensure result == this.speed;                // Did the engine report it correctly?
+```
+
+Why two `ensure` clauses? **Doing what I asked and telling me what you did are two different promises.**
+
+<details>
+<summary>Run the example and break either promise</summary>
+
+Save this as `car.zac`:
+
+```javascript
+class Engine {
+  init(speed) { this.speed = speed; }
+
+  accelerate(by: num): num {
+    require by > 0;
+    ensure this.speed == old(this.speed) + by;
+    ensure result == this.speed;
+
+    this.speed = this.speed + by;
+    return this.speed;
+  }
+}
+
+/// var car = Car(Engine(40)); assert car.accelerate(10) == 50; assert car.engine.speed == 50;
+class Car {
+  delegate engine: Engine (accelerate);
+  init(engine) { this.engine = engine; }
+}
+
+var car = Car(Engine(40));
+print car.accelerate(10);  // 50
+```
+
+Run `go run . -contracts car.zac` to see `50`, or `go run . -test car.zac` to run the comment. Add 5 instead of `by` and the first `ensure` fails. Restore the calculation but return 45 and the second one fails.
+
+</details>
+
+Contracts run with `-contracts`, `-debug` or `-test`. Ordinary runs skip them. A replacement engine doesn't inherit these guarantees. `delegate` checks the method name.
+
+## 3. It is what it is.
+
+I knew this one had to be about exceptions. My only question was, how many times do we try before we say it?
+
+Suppose I've paid for my coffee. The payment went through, but the machine won't print my receipt. By all means, try printing it again. Please don't charge me for three coffees.
+
+```javascript
+exception PrinterOffline;
+
+fun printReceipt() {
+  begin {
+    print "Trying to print the receipt";
+    raise PrinterOffline("Printer still offline");
+  } rescue PrinterOffline {
+    retry(2);
+  }
+}
+
+print "Coffee paid for";
+begin {
+  printReceipt();
+} rescue PrinterOffline (err) {
+  print err.message;
+  print "It is what it is.";
+}
+```
+
+Save this as `coffee.zac` and run `go run . coffee.zac`. One payment, three attempts to print, and still no receipt. At this point I'd like my coffee.
+
+Here's the part I like about Zacscript. Before you can say **“It is what it is,” you have to say what *it* is.** `rescue PrinterOffline` handles that one problem. Anything else goes to the caller. Even if you decide to [ignore a failure](docs/adr/0015-add-structured-exceptions.md), you have to name it. An [empty rescue won't compile](docs/adr/0016-opinionated-compiler-and-safe-refactoring.md).
+
+Try the [receipt delivery example](testdata/exceptions.zac) to see what happens when the next attempt succeeds, and how Zacscript [keeps the original cause](docs/adr/0019-preserve-failures-during-recovery-and-cleanup.md) when recovery fails.
+
+## 4. May the Type Be With You.
+
+Zac likes Star Wars. I like Rust. So naturally, I did a little borrowing.
+
+Zacscript already [runs examples in comments](docs/adr/0012-add-tests-in-comments.md) and keeps [`assert` switched on](docs/adr/0010-add-assertions.md), even when contracts are off.
+
+Next on my wish list is an idea from Rust's `Option`. I can already write [`str?`](docs/language-specification.md#types) to say a string might be `nil`. I'd like the compiler to insist I check, then remember that I did. That last bit is TypeScript-style narrowing. Both checks are still proposals.
+
+## Get started
+
+With Go 1.27 or newer, save this as `greet.zac` in the repository root. The `///` line is both an example for the next reader and a test they can run.
+
+```javascript
+/// assert greet("Zac") == "Hello, Zac!";
+fun greet(name: str): str {
+  return "Hello, " + name + "!";
+}
+
+print greet("Zac");
+```
+
+```sh
+go run . greet.zac        # Hello, Zac!
+go run . -test greet.zac  # 1 passed.
+go run .                  # start the line-oriented REPL
+```
+
+Try `print 6 * 7;` at the prompt. To run your own script, use `go run . path/to/script.zac`. For a larger program, run `go run . testdata/smoke.zac`.
+
+The interpreter supports functions, [closures](docs/adr/0025-read-only-closures.md), recursion, classes, initializers, bound methods, `this`, `delegate`, `const`, conditional expressions with `?:`, inferred types with optional annotations, lists and HashMaps. See [Calls and functions](docs/functions.md) for examples, limits, garbage collection, the [HashMap API](docs/functions.md#hashmaps) and [collection callbacks](docs/functions.md#collection-callbacks).
 
 The [language guide](docs/language-specification.md) explains the current rules through small Zacscript examples and expected output. It also covers deliberate differences from Lox and unsupported features. Precise limits and test references appear at the end; rule identifiers support future test mapping, not a claim of complete coverage.
+
+## How Zacscript started
+
+[TrumpScript](https://github.com/samshadwell/TrumpScript) gave me the idea of building a language around a person. I wondered what a language designed around Zac's principles would look like. Before I'd written a single class, I had my first rule: no inheritance. Just delegation.
+
+I also wanted to learn how compilers work, so I started with Lox. I followed the `clox` bytecode interpreter in [*Crafting Interpreters*](https://craftinginterpreters.com/chunks-of-bytecode.html), writing my version in Go. The first program could print `OP_RETURN`. It couldn't return anything.
+
+Today the VM runs [self-checking benchmarks](docs/benchmarking.md), but Zacscript is **not ready for production**. You can model an account and test withdrawals, but a script still can't read an amount from the user or import the account from another file. See [performance and production readiness](#performance-and-production-readiness) for the current limits and measurements.
 
 ## Try Zacscript in your browser
 
@@ -83,13 +229,14 @@ Run the self-checking [Zacscript program](testdata/smoke.zac) through the actual
 go run . testdata/smoke.zac
 ```
 
-It checks values, arithmetic, scopes, control flow, functions, recursion, classes, initializers, saved methods, forwarding and replacement parts, dynamic fields, HashMaps, error recovery and retry, plus retained object graphs under string-allocation pressure. Success prints seven `PASS` sections, the check count, and `ALL CHECKS PASSED`. A failed assertion prints its label and raises an unhandled runtime error, making the process fail.
+It checks values, arithmetic, scopes, control flow, functions, recursion, classes, initializers, saved methods, forwarding and replacement parts, dynamic fields, HashMaps, error recovery and retry, types and lists, plus retained object graphs under string-allocation pressure. Success prints `PASS` for each section, the check count, and `ALL CHECKS PASSED`. A failed assertion prints its label and raises an unhandled runtime error, making the process fail.
 
 `go test ./...` also runs this file through a freshly built CLI and checks its exact output, empty stderr and successful exit status. This is a broad smoke test, not proof of every edge case: the Go tests separately cover closures, compiler/bytecode limits, malformed inputs, CLI errors, REPL reuse, GC reclamation and the experimental concurrent collector.
 
 ## Historical notes: Chapter 14, step 1
 
-The rest of this page preserves the original Chapter 14 learning checkpoint; its descriptions of unimplemented features refer to that checkpoint, not the current interpreter.
+<details>
+<summary>Original learning checkpoint (commands and output refer to the Chapter 14 version)</summary>
 
 We now hand-build and disassemble short and long constant instructions, including their values and source lines, and index consecutive same-line ranges by their starting byte offsets. We do not execute instructions yet.
 Follow [Crafting Interpreters, Chapter 14](https://craftinginterpreters.com/chunks-of-bytecode.html), through section 14.6.1 and challenges 1–2, alongside this small Go adaptation. No Part II implementation is required.
@@ -277,3 +424,5 @@ With entries `{Offset: 0, Line: 7}`, `{Offset: 3, Line: 19}`, and `{Offset: 4, L
 For the new instruction: if a long constant starts at byte offset 5, where does the next instruction start? What would go wrong if the disassembler returned `offset + 2`? Does the numeric value `256` itself require the long form?
 
 Stop here, after Chapter 14 challenge 2. No Chapter 15 VM, scanner, parser, or Zacscript extensions are implemented yet.
+
+</details>
