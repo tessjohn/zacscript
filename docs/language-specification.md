@@ -240,7 +240,7 @@ const GREETING = "Hi " + "Tessy";
 const DEBUG = false;
 
 print HOUR;                      // prints: 3600
-HOUR = 1;                        // compile error: Cannot assign to constant 'HOUR'.
+HOUR = 1;                        // compile error: Can't assign to constant 'HOUR'.
 ```
 
 The value after `=` may use only:
@@ -795,7 +795,7 @@ Rule reference: **LIST-02**.
 
 ### Add and remove items with `push`, `pop`, `insert` and `remove`
 
-`push(xs, value)` adds to the end and `insert(xs, i, value)` puts a value at index `i`, moving later items up; `i` may be `len(xs)`. Both give back `nil`. `pop(xs)` removes and gives back the last item, and fails with `Cannot pop from an empty list.` on an empty list. `remove(xs, i)` removes and gives back the item at index `i`.
+`push(xs, value)` adds to the end and `insert(xs, i, value)` puts a value at index `i`, moving later items up; `i` may be `len(xs)`. Both give back `nil`. `pop(xs)` removes and gives back the last item, and fails with `Can't pop from an empty list.` on an empty list. `remove(xs, i)` removes and gives back the item at index `i`.
 
 Rule reference: **LIST-03**. Design details: [ADR 0013](adr/0013-add-lists.md).
 

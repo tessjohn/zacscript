@@ -338,7 +338,7 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 		for !p.panicMode {
 			if function.arity == 255 {
 				// Keep reading the list, so the body is still parsed.
-				p.ruleError(p.current, "Cannot have more than 255 parameters.")
+				p.ruleError(p.current, "Can't have more than 255 parameters.")
 			}
 			p.consume(TokenIdentifier, "Expect parameter name.")
 			if p.panicMode || !p.declareLocal(p.previous) {
@@ -481,7 +481,7 @@ func (p *parser) emitReturn(line int) {
 func (p *parser) returnStatement() {
 	keyword := p.previous
 	if p.function == nil {
-		p.errorAt(keyword, "Cannot return from top-level code.")
+		p.errorAt(keyword, "Can't return from top-level code.")
 		return
 	}
 	if p.match(TokenSemicolon) {
@@ -492,7 +492,7 @@ func (p *parser) returnStatement() {
 		return
 	} else {
 		if p.initializer {
-			p.errorAt(keyword, "Cannot return a value from an initializer.")
+			p.errorAt(keyword, "Can't return a value from an initializer.")
 			return
 		}
 		p.expected = p.function.result
@@ -597,17 +597,17 @@ func (p *parser) constDeclaration() {
 // constant has none, so a name any earlier code used is off limits.
 func (p *parser) globalConstantConflict(name string) string {
 	if p.family(name) != nil {
-		return "Cannot redeclare exception family '" + name + "'."
+		return "Can't redeclare exception family '" + name + "'."
 	}
 	if p.exceptionName(name) {
-		return "Cannot redeclare exception '" + name + "'."
+		return "Can't redeclare exception '" + name + "'."
 	}
 	if _, ok := p.globalConstant(name); ok {
-		return "Cannot redeclare constant '" + name + "'."
+		return "Can't redeclare constant '" + name + "'."
 	}
 	id, used := p.vm.globals.ids[name]
 	if p.definedGlobals[name] || used && p.vm.globals.bindings[id].defined {
-		return "Cannot redeclare variable '" + name + "' as a constant."
+		return "Can't redeclare variable '" + name + "' as a constant."
 	}
 	if used {
 		return "Constant '" + name + "' must be declared before any code that uses its name."
@@ -1250,7 +1250,7 @@ func (p *parser) loopJumpStatement() {
 		return
 	}
 	if p.loop == nil {
-		p.errorAt(keyword, "Cannot use '"+keyword.Lexeme+"' outside a loop.")
+		p.errorAt(keyword, "Can't use '"+keyword.Lexeme+"' outside a loop.")
 		return
 	}
 	// Only this path leaves these scopes and handlers.
@@ -1514,7 +1514,7 @@ func (p *parser) parsePrecedence(minimum precedence) {
 	canAssign := minimum == precAssignment && p.clause == ""
 	if p.previous.Type == TokenFun || p.arrowHead() {
 		if p.folding || p.clause != "" {
-			p.errorAt(p.previous, "Cannot create a function in a constant or contract.")
+			p.errorAt(p.previous, "Can't create a function in a constant or contract.")
 			return
 		}
 		name := p.previous
@@ -1529,7 +1529,7 @@ func (p *parser) parsePrecedence(minimum precedence) {
 		p.listLiteral(expected)
 	} else if p.previous.Type == TokenThis {
 		if p.classDepth == 0 {
-			p.errorAt(p.previous, "Cannot use 'this' outside of a class.")
+			p.errorAt(p.previous, "Can't use 'this' outside of a class.")
 			return
 		}
 		p.variable(false)
@@ -1564,7 +1564,7 @@ func (p *parser) parsePrecedence(minimum precedence) {
 		}
 	}
 	if p.clause != "" && isAssignment(p.current.Type) {
-		p.errorAt(p.current, "Cannot assign in a contract.")
+		p.errorAt(p.current, "Can't assign in a contract.")
 	}
 	if canAssign && !p.panicMode && isAssignment(p.current.Type) {
 		p.advance()
@@ -1628,7 +1628,7 @@ func (p *parser) variable(canAssign bool) {
 func (p *parser) namedVariable(name Token, canAssign bool) {
 	if value, ok := p.resolveConstant(name); ok {
 		if canAssign && isAssignment(p.current.Type) {
-			p.errorAt(name, "Cannot assign to constant '"+name.Lexeme+"'.")
+			p.errorAt(name, "Can't assign to constant '"+name.Lexeme+"'.")
 			return
 		}
 		p.emitValue(value, name.Line)
@@ -1647,7 +1647,7 @@ func (p *parser) namedVariable(name Token, canAssign bool) {
 	if slot < 0 {
 		if index, binding := p.capture(p.functionCompiler, name); binding != nil {
 			if canAssign && isAssignment(p.current.Type) {
-				p.errorAt(name, "Cannot assign to captured variable '"+name.Lexeme+"'.")
+				p.errorAt(name, "Can't assign to captured variable '"+name.Lexeme+"'.")
 				return
 			}
 			p.chunk.writeLongInstruction(OpGetCapture, index, name.Line)
@@ -1673,7 +1673,7 @@ func (p *parser) namedVariable(name Token, canAssign bool) {
 		readsBefore := p.globalReads
 		if slot >= 0 {
 			if p.locals[slot].captured {
-				p.errorAt(name, "Cannot assign to captured variable '"+name.Lexeme+"'.")
+				p.errorAt(name, "Can't assign to captured variable '"+name.Lexeme+"'.")
 				return
 			}
 			p.locals[slot].assigned = true
@@ -1725,7 +1725,7 @@ func (p *parser) resolveLocal(name Token) int {
 		local := p.locals[i]
 		if local.name == name.Lexeme {
 			if !local.initialized {
-				p.errorAt(name, "Cannot access a local variable in its own initializer.")
+				p.errorAt(name, "Can't read local variable in its own initializer.")
 			}
 			return i
 		}
@@ -1746,10 +1746,10 @@ func (p *parser) capture(fn *functionCompiler, name Token) (int, *local) {
 		}
 		binding = &parent.locals[i]
 		if !binding.initialized {
-			p.errorAt(name, "Cannot access a local variable in its own initializer.")
+			p.errorAt(name, "Can't read local variable in its own initializer.")
 		}
 		if binding.assigned {
-			p.errorAt(name, "Cannot capture reassigned variable '"+name.Lexeme+"'.")
+			p.errorAt(name, "Can't capture reassigned variable '"+name.Lexeme+"'.")
 		}
 		binding.captured = true
 		source.slot = i
@@ -1776,7 +1776,7 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 		p.ruleError(name, "Exception family '"+name.Lexeme+"' can only be used as a rescue filter.")
 	}
 	if opcode != OpGetGlobal && p.exceptionName(name.Lexeme) {
-		p.ruleError(name, "Cannot rebind exception '"+name.Lexeme+"'.")
+		p.ruleError(name, "Can't rebind exception '"+name.Lexeme+"'.")
 	}
 	p.globalUses[name.Lexeme] = true
 	if opcode == OpGetGlobal && p.function != nil {
@@ -1784,7 +1784,7 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 	}
 	if opcode == OpDefineGlobal {
 		if _, ok := p.globalConstant(name.Lexeme); ok {
-			p.errorAt(name, "Cannot redeclare constant '"+name.Lexeme+"'.")
+			p.errorAt(name, "Can't redeclare constant '"+name.Lexeme+"'.")
 			return
 		}
 		p.definedGlobals[name.Lexeme] = true
@@ -2011,7 +2011,7 @@ func (p *parser) argumentList(callees ...staticType) (int, []staticType, []Token
 	if p.current.Type != TokenRightParen {
 		for {
 			if count == 255 {
-				p.errorAt(p.current, "Cannot have more than 255 arguments.")
+				p.errorAt(p.current, "Can't have more than 255 arguments.")
 				return count, types, starts
 			}
 			starts = append(starts, p.current)
@@ -2356,7 +2356,7 @@ func (p *parser) listLiteral(expected staticType) {
 	mixed := false
 	for p.current.Type != TokenRightBracket && !p.panicMode {
 		if count == 255 {
-			p.errorAt(p.current, "Cannot have more than 255 items in a list literal.")
+			p.errorAt(p.current, "Can't have more than 255 items in a list literal.")
 			return
 		}
 		start := p.current

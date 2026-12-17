@@ -553,7 +553,7 @@ xs[-1];
 				"  inner()  %[1]s:3:10\n  outer()  %[1]s:1:15\n  script  %[1]s:5:1\n", functionError)},
 		{"REPL call retains the defining submission", nil, "fun lookup(m) { return m[1]; }\nlookup(HashMap())\n", 0, "> > > \n",
 			"KeyError: Undefined map key.\n  --> <repl:1>:1:24\nStack trace:\n  lookup()  <repl:1>:1:24\n  script  <repl:2>:1:1\n"},
-		{"top-level return fails compilation", []string{invalidReturn}, "", 65, "", "Error at 'return': Cannot return from top-level code."},
+		{"top-level return fails compilation", []string{invalidReturn}, "", 65, "", "Error at 'return': Can't return from top-level code."},
 		{"functions return values without printing them implicitly", nil, "fun subtract(a, b) { var result = a - b; return result; } print 100 + subtract(9, 2) * 3; print subtract; var alias = subtract; print alias(3, 10); subtract(1, 2);\n", 0, "> 121\n<fn subtract>\n-7\n> \n", ""},
 		{"bare and implicit returns produce nil", nil, "fun bare() { return; print 99; } fun empty() {} print bare(); print empty();\n", 0, "> nil\nnil\n> \n", ""},
 		{"functions persist across REPL submissions and survive errors", nil, "fun double(n) { return n * 2; }\ndouble(4)\ndouble()\ndouble(5)\n", 0, "> > 8\n> > 10\n> \n", "[line 1] Error at ')': Expected 1 arguments but got 0."},
@@ -569,16 +569,16 @@ xs[-1];
 		{"function-local slots use the caller-relative base", nil, wideFunction.String(), 0, "> 2823\n> \n", ""},
 		{"255 parameters and arguments", nil, "fun maximum(" + strings.Join(parameters[:255], ",") + ") { return p0 * 1000 + p254; } print maximum(" + strings.Join(arguments[:255], ",") + ");\n", 0, "> 1255\n> \n", ""},
 		{"255 method parameters leave room for this", nil, "class Maximum { init(value) { this.value = value; } method(" + strings.Join(parameters[:255], ",") + ") { return this.value + p0 * 1000 + p254; } } var m = Maximum(8); print m.method(" + strings.Join(arguments[:255], ",") + "); var bound = m.method; print bound(" + strings.Join(arguments[:255], ",") + ");\n", 0, "> 1263\n1263\n> \n", ""},
-		{"256 parameters are rejected", nil, "fun excessive(" + strings.Join(parameters, ",") + ") {}\n", 0, "> > \n", "Cannot have more than 255 parameters."},
-		{"256 arguments are rejected", nil, "fun excessive() {} excessive(" + strings.Join(arguments, ",") + ");\n", 0, "> > \n", "Cannot have more than 255 arguments."},
+		{"256 parameters are rejected", nil, "fun excessive(" + strings.Join(parameters, ",") + ") {}\n", 0, "> > \n", "Can't have more than 255 parameters."},
+		{"256 arguments are rejected", nil, "fun excessive() {} excessive(" + strings.Join(arguments, ",") + ");\n", 0, "> > \n", "Can't have more than 255 arguments."},
 		{"clock is a first-class monotonic native", nil, "var now = clock; var start = now(); print now() >= start; { var clock = 7; print clock; } print clock;\n", 0, "> true\n7\n<native fn>\n> \n", ""},
 		{"clock validates arity", nil, "clock(1);\n", 0, "> > \n", "[line 1] Error at ')': Expected 0 arguments but got 1."},
 		{"built-in arity is checked while running through a flexible variable", nil, "var c; c = clock; c(1);\n", 0, "> > \n", "TypeError: Expected 0 arguments but got 1."},
 		{"parameters and body locals share a scope", nil, "fun duplicate(a) { var a; }\n", 0, "> > \n", "Already a variable with this name in this scope."},
 		{"duplicate parameters", nil, "fun duplicate(a, a) {}\n", 0, "> > \n", "Already a variable with this name in this scope."},
 		{"nested functions capture nearest local", nil, "var captured = 99; fun outer() { var captured = 1; fun inner() { return captured; } return inner; } print outer()();\n", 0, "> 1\n> \n", ""},
-		{"function cannot jump to an enclosing loop", nil, "while (false) { fun invalid() { next; } }\n", 0, "> > \n", "Cannot use 'next' outside a loop."},
-		{"function cannot retry an enclosing rescue", nil, "begin {} rescue { fun invalid() { retry; } }\n", 0, "> > \n", "Cannot use 'retry' outside a rescue block."},
+		{"function cannot jump to an enclosing loop", nil, "while (false) { fun invalid() { next; } }\n", 0, "> > \n", "Can't use 'next' outside a loop."},
+		{"function cannot retry an enclosing rescue", nil, "begin {} rescue { fun invalid() { retry; } }\n", 0, "> > \n", "Can't use 'retry' outside a rescue block."},
 		{"return requires a semicolon", nil, "fun invalid() { return 1 }\n", 0, "> > \n", "Expect ';' after return value."},
 		{"HashMap keys, nil entries and live length", nil, `var m = HashMap(); print len(m); m["x"] = nil; print has(m, "x"); print m["x"]; print len(m); m["x"] = 7; print len(m); m[1] = 3; m["1"] = 5; m[true] = 11; m[nil] = 13; print m[1] + m["1"] + m[true] + m[nil]; m[-0] = 17; print m[0]; print delete(m, "x"); print delete(m, "x"); print len(m); m["x"] = 9; print len(m);` + "\n", 0, "> 0\ntrue\nnil\n1\n1\n32\n17\ntrue\nfalse\n5\n6\n> \n", ""},
 		{"HashMap aliases, cycles and callable entries", nil, `class Person { greet() { return "hello"; } } var m = HashMap(); var alias = m; m["self"] = m; m["child"] = HashMap(); m["child"]["n"] = 4; m["fn"] = Person().greet; print alias == m; print m == HashMap(); print m["self"] == m; print m["child"]["n"] = 8; print m["fn"](); var fn = m["fn"]; print fn(); print m;` + "\n", 0, "> true\nfalse\ntrue\n8\nhello\nhello\n<HashMap>\n> \n", ""},
@@ -594,8 +594,8 @@ xs[-1];
 		{"compound locals and globals", nil, `var n=2; {var x=19; x-=1; x/=3; print n+=x*=2; print x; } print n%=5; var s="ab"; print s+="c";` + "\n", 0, "> 14\n12\n4\nabc\n> \n", ""},
 		{"compound target order", nil, `var events=""; var xs=[4]; fun get(){events+="g"; return xs;} fun key(){events+="k"; return 0;} fun rhs(){events+="r"; xs[0]=100; return 3;} print get()[key()] += rhs(); print events; print xs;` + "\n", 0, "> 7\ngkr\n[7]\n> \n", ""},
 		{"compound fields and maps", nil, `class Box {} var b=Box(); b.n=10; var calls=0; fun box(){calls+=1; return b;} box().n-=4; box()["n"]*=2; print calls; print b.n; var m=HashMap(); m[nil]=13; print m[nil]%=5; begin { m[1]+=box(); } rescue KeyError { print calls; }` + "\n", 0, "> 2\n12\n3\n2\n> \n", ""},
-		{"compound constant", nil, "const n=1; n+=1;\n", 0, "> > \n", "Cannot assign to constant 'n'."},
-		{"compound contract", nil, "fun f(x){ require x+=1; }\n", 0, "> > \n", "Cannot assign in a contract."},
+		{"compound constant", nil, "const n=1; n+=1;\n", 0, "> > \n", "Can't assign to constant 'n'."},
+		{"compound contract", nil, "fun f(x){ require x+=1; }\n", 0, "> > \n", "Can't assign in a contract."},
 		{"compound invalid target", nil, "(1+2)*=3;\n", 0, "> > \n", "Invalid assignment target."},
 		{"compound list type", nil, `var xs=[1]; xs[0]+="x";` + "\n", 0, "> > \n", "Operands must be two numbers or two strings."},
 		{"len argument type", nil, "len(nil);\n", 0, "> > \n", "TypeError: Argument to len must be a string, list or HashMap."},
@@ -623,7 +623,7 @@ xs[-1];
 		{"duplicate local class", nil, "{ class Box {} class Box {} }\n", 0, "> > \n", "Already a variable with this name in this scope."},
 		{"methods and initializers use the correct receiver", nil, `class Person { init(name) { this.name = name; } greet(prefix) { return prefix + this.name; } } var a = Person("Ada"); var b = Person("Bea"); var greet = a.greet; var a = nil; print b.greet("Hi "); print greet("Hello "); b.other = greet; print b.other("Dear "); print greet;` + "\n", 0, "> Hi Bea\nHello Ada\nDear Ada\n<fn greet>\n> \n", ""},
 		{"initializer bare and implicit returns preserve identity", nil, "class Box { init(value) { this.value = value; if (value == 1) return; } } var box = Box(1); print box.value; print box.init(2) == box; var init = box.init; print init(1) == box; print box.value; fun init() { return 7; } print init();\n", 0, "> 1\ntrue\ntrue\n1\n7\n> \n", ""},
-		{"initializer cannot return a value", nil, "class Box { init() { return 1; } }\n", 0, "> > \n", "Cannot return a value from an initializer."},
+		{"initializer cannot return a value", nil, "class Box { init() { return 1; } }\n", 0, "> > \n", "Can't return a value from an initializer."},
 		{"initializer validates argument count", nil, "class Box { init(value) {} } Box();\n", 0, "> > \n", "TypeError: Expected 1 arguments but got 0."},
 		{"bound method validates argument count", nil, "class Box { method(a) {} } var method = Box().method; method();\n", 0, "> > \n", "TypeError: Expected 1 arguments but got 0."},
 		{"dynamic method keys and field shadowing", nil, "class Box { method(a) { return a + 1; } } var b = Box(); var name = \"meth\" + \"od\"; print b[name](4); var method = b[name]; print method(8); b.method = clock; print b.method() >= 0; b.method = nil; begin { b.method(); } rescue { print \"shadowed\"; } print hasField(b, name); print delete(b, name); print hasField(b, name); print delete(b, name); print b.method(11);\n", 0, "> 5\n9\ntrue\nshadowed\ntrue\ntrue\nfalse\nfalse\n12\n> \n", ""},
@@ -631,7 +631,7 @@ xs[-1];
 		{"methods can recurse and return methods", nil, "class Math { sum(n) { if (n == 0) return 0; return n + this.sum(n - 1); } get() { return this.sum; } empty() {} } var m = Math(); print m.get()(4); print m.empty();\n", 0, "> 10\nnil\n> \n", ""},
 		{"nested classes restore this context", nil, "class Outer { method() { class Inner { method() { return this; } } print Inner().method(); return this; } } print Outer().method();\n", 0, "> Inner instance\nOuter instance\n> \n", ""},
 		{"this cannot be assigned", nil, "class Box { method() { this = 1; } }\n", 0, "> > \n", "Invalid assignment target."},
-		{"this requires class context", nil, "class Box {} print this;\n", 0, "> > \n", "Cannot use 'this' outside of a class."},
+		{"this requires class context", nil, "class Box {} print this;\n", 0, "> > \n", "Can't use 'this' outside of a class."},
 		{"nested function captures this", nil, "class Box { method() { fun inner() { return this; } return inner; } } var box=Box(); print box.method()()==box;\n", 0, "> true\n> \n", ""},
 		{"nested function inside initializer can return values", nil, "class Box { init() { fun value() { return 7; } this.value = value(); } } print Box().value;\n", 0, "> 7\n> \n", ""},
 		{"method failure can retry and survive REPL reuse", nil, "class Box { get() { return this.value; } } var box = Box(); begin { print box.get(); } rescue { box.value = 19; retry; }\nbox.absent();\nprint box.get();\n", 0, "> 19\n> > 19\n> \n", "PropertyError: Undefined property 'absent'."},
@@ -672,14 +672,14 @@ xs[-1];
 		{"next runs for increment and releases nested locals", nil, "for (var i = 0; i < 3; i = i + 1) { var x = i + 10; { var y = x + 1; if (i == 1) next; print y; } }\n", 0, "> 11\n13\n> \n", ""},
 		{"next targets the innermost loop through switch", nil, "for (var i = 0; i < 2; i = i + 1) { var j = 0; while (j < 2) { j = j + 1; switch (j) { case 1: next; } print i + j; } print i; }\n", 0, "> 2\n0\n3\n1\n> \n", ""},
 		{"next in for without increment targets condition", nil, "var i = 0; for (; i < 2;) { i = i + 1; if (i == 1) next; print i; }\n", 0, "> 2\n> \n", ""},
-		{"next requires a loop", nil, "next;\n", 0, "> > \n", "Cannot use 'next' outside a loop."},
+		{"next requires a loop", nil, "next;\n", 0, "> > \n", "Can't use 'next' outside a loop."},
 		{"next requires a semicolon", nil, "while (false) { next }\n", 0, "> > \n", "Expect ';' after 'next'."},
 		{"break skips the increment after next", nil, "var i = 0; for (; i < 4; i = i + 1) { if (i == 0) next; break; } print i;\n", 0, "> 1\n> \n", ""},
 		{"break targets the nearest loop through switch", nil, "for (var i in [1, 2]) { var j = 0; while (j < 3) { j = j + 1; switch (i) { case 1: break; } if (j == 2) break; } print j; }\n", 0, "> 1\n2\n> \n", ""},
 		{"break releases body and loop locals", nil, "{ var before = 7; for (var i = 0; i < 3; i = i + 1) { var x = i; break; } for (var item in [2, 3]) { print item; { var y = item; break; } } var after = 8; print before + after; }\n", 0, "> 2\n15\n> \n", ""},
 		{"break removes exited handlers and keeps enclosing handlers", nil, "begin { for (;;) { begin { break; } rescue { print 99; } } print missing; } rescue { print 4; }\n", 0, "> 4\n> \n", ""},
-		{"break requires a loop", nil, "break;\n", 0, "> > \n", "Cannot use 'break' outside a loop."},
-		{"break cannot leave an enclosing function", nil, "while (false) { fun invalid() { break; } }\n", 0, "> > \n", "Cannot use 'break' outside a loop."},
+		{"break requires a loop", nil, "break;\n", 0, "> > \n", "Can't use 'break' outside a loop."},
+		{"break cannot leave an enclosing function", nil, "while (false) { fun invalid() { break; } }\n", 0, "> > \n", "Can't use 'break' outside a loop."},
 		{"break requires a semicolon", nil, "while (false) { break }\n", 0, "> > \n", "Expect ';' after 'break'."},
 		{"break takes no value", nil, "while (false) break 1;\n", 0, "> > \n", "Expect ';' after 'break'."},
 		{"break is reserved", nil, "var break = 1;\n", 0, "> > \n", "Expect variable name."},
@@ -689,7 +689,7 @@ xs[-1];
 		{"retry targets the nearest rescue inside a for loop", nil, "for (var i = 0; i < 2; i = i + 1) { var fixed = false; begin { print i; begin { if (!fixed) print missing; } rescue { fixed = true; retry; } } rescue { print 99; } }\n", 0, "> 0\n1\n> \n", ""},
 		{"next removes exited handlers and keeps enclosing handlers", nil, "begin { for (var i = 0; i < 2; i = i + 1) { begin { var x = i; next; } rescue { print 99; } } print missing; } rescue { print 4; }\n", 0, "> 4\n> \n", ""},
 		{"retry exits a nested protected region", nil, "var fixed = false; begin { if (!fixed) print missing; } rescue { begin { fixed = true; retry; } rescue { print 99; } }\nprint missing;\n", 0, "> > > \n", "NameError: Undefined variable 'missing'.\n  --> <repl:2>:1:7\n"},
-		{"retry requires a rescue block", nil, "begin { retry; } rescue NameError { ignore; }\n", 0, "> > \n", "Cannot use 'retry' outside a rescue block."},
+		{"retry requires a rescue block", nil, "begin { retry; } rescue NameError { ignore; }\n", 0, "> > \n", "Can't use 'retry' outside a rescue block."},
 		{"switch evaluates its value once and stops at the first match", nil, "var n = 0; switch (n = n + 1) { case n = 2: print 99; case 1: print n; case n = 3: print 99; default: print 99; } print n;\n", 0, "> 2\n2\n> \n", ""},
 		{"switch default, no match, and empty case", nil, "switch (nil) { case false: print 99; default: print 1; } switch (2) { case 1: print 99; } switch (3) { case 3: default: print 99; } switch (4) {} print 2;\n", 0, "> 1\n2\n> \n", ""},
 		{"nested switches preserve local slots", nil, "{ var x = 7; switch (x) { case 7: { var y = 8; switch (y) { case 8: { var z = 9; print x + y + z; } } print y; } } var y = 10; print y; }\n", 0, "> 24\n8\n10\n> \n", ""},
@@ -698,7 +698,7 @@ xs[-1];
 		{"if jumps across more than 255 bytes", nil, "if (false) { " + strings.Repeat("nil; ", 128) + " } else print 5;\n", 0, "> 5\n> \n", ""},
 		{"oversized if jump", nil, "if (false) { " + strings.Repeat("nil; ", 32768) + " }\n", 0, "> > \n", "Too much code to jump over."},
 		{"if requires a closing parenthesis", nil, "if (true print 99;\n", 0, "> > \n", "Expect ')' after condition."},
-		{"local self-initialization", nil, "var a = 1; { var a = a; }\n", 0, "> > \n", "Cannot access a local variable in its own initializer."},
+		{"local self-initialization", nil, "var a = 1; { var a = a; }\n", 0, "> > \n", "Can't read local variable in its own initializer."},
 		{"duplicate local", nil, "{ var a; var a; }\n", 0, "> > \n", "Already a variable with this name in this scope."},
 		{"missing closing brace", nil, "{ var a;\n", 0, "> > \n", "Expect '}' after block."},
 		{"undefined assignment does not create a global", nil, "missing = 1;\nprint missing;\n", 0, "> > > \n", "NameError: Undefined variable 'missing'.\n  --> <repl:1>:1:1\nNameError: Undefined variable 'missing'.\n  --> <repl:2>:1:7\n"},
@@ -720,15 +720,15 @@ xs[-1];
 		{"constants fold before the program runs", nil, "const MINUTE = 60; const HOUR = 60 * MINUTE; const NAME = \"Hi \" + \"Tessy\"; const BIG = (HOUR > 100) and \"big\" or \"small\"; const PICK = false ? 1 : -2; const INF = 1 / 0; print HOUR; print NAME == \"Hi Tessy\"; print BIG; print PICK; print INF == 1 / 0; print !NAME;\n", 0, "> 3600\ntrue\nbig\n-2\ntrue\nfalse\n> \n", ""},
 		{"constants are block scoped and can be shadowed", nil, "const N = 1; { const N = 2; print N; { var N = 3; print N; } print N; } fun f(N) { return N; } print f(4); print N; { const LOCAL = 5; } print LOCAL;\n", 0, "> 2\n3\n2\n4\n1\n> \n", "NameError: Undefined variable 'LOCAL'.\n  --> <repl:1>:1:144\n"},
 		{"nested functions and case labels use constants", nil, "const TEN = 10; fun outer() { const STEP = 2; fun inner(n) { return n * STEP; } return inner(5); } switch (outer()) { case TEN: print \"ten\"; default: print \"other\"; }\n", 0, "> ten\n> \n", ""},
-		{"assigning a constant is a compile error", nil, "const LIMIT = 3; fun reset() { LIMIT = 4; }\n", 0, "> > \n", "[line 1] Error at 'LIMIT': Cannot assign to constant 'LIMIT'.\n"},
+		{"assigning a constant is a compile error", nil, "const LIMIT = 3; fun reset() { LIMIT = 4; }\n", 0, "> > \n", "[line 1] Error at 'LIMIT': Can't assign to constant 'LIMIT'.\n"},
 		{"constants cannot be redeclared across inputs", nil, "const LIMIT = 3;\nvar LIMIT = 4;\nfun LIMIT() {}\nclass LIMIT {}\nconst LIMIT = 5;\nLIMIT = 6;\nprint LIMIT;\n", 0, "> > > > > > > 3\n> \n", "" +
-			"[line 1] Error at 'LIMIT': Cannot redeclare constant 'LIMIT'.\n" +
-			"[line 1] Error at 'LIMIT': Cannot redeclare constant 'LIMIT'.\n" +
-			"[line 1] Error at 'LIMIT': Cannot redeclare constant 'LIMIT'.\n" +
-			"[line 1] Error at 'LIMIT': Cannot redeclare constant 'LIMIT'.\n" +
-			"[line 1] Error at 'LIMIT': Cannot assign to constant 'LIMIT'.\n"},
+			"[line 1] Error at 'LIMIT': Can't redeclare constant 'LIMIT'.\n" +
+			"[line 1] Error at 'LIMIT': Can't redeclare constant 'LIMIT'.\n" +
+			"[line 1] Error at 'LIMIT': Can't redeclare constant 'LIMIT'.\n" +
+			"[line 1] Error at 'LIMIT': Can't redeclare constant 'LIMIT'.\n" +
+			"[line 1] Error at 'LIMIT': Can't assign to constant 'LIMIT'.\n"},
 		{"names used earlier cannot become constants", nil, "var A = 1;\nconst A = 2;\nfun f() { B = 1; }\nconst B = 2;\nprint C + ;\nconst C = 3;\n{ const A = 4; print A; }\n", 0, "> > > > > > > 4\n> \n", "" +
-			"[line 1] Error at 'A': Cannot redeclare variable 'A' as a constant.\n" +
+			"[line 1] Error at 'A': Can't redeclare variable 'A' as a constant.\n" +
 			"[line 1] Error at 'B': Constant 'B' must be declared before any code that uses its name.\n" +
 			"[line 1] Error at ';': Expect expression.\n" +
 			"[line 1] Error at 'C': Constant 'C' must be declared before any code that uses its name.\n"},

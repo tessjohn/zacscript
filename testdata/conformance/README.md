@@ -8,7 +8,7 @@ go test -run TestConformance .
 
 `zacscript/` holds Zacscript's own fixtures, one per area of the [grammar](../../docs/grammar.md), plus one file for each kind of compile and runtime error. All of them must pass.
 
-`lox/` holds the [Crafting Interpreters](https://github.com/munificent/craftinginterpreters) test corpus, unchanged. It is the set the book's clox suite runs, which leaves out benchmarks and the early scanning and expression chapters. 165 of 246 fixtures pass. [DIVERGENCES](lox/DIVERGENCES) lists the other 81 with a reason each, such as no inheritance, read-only closures, stable variable types or error wording. A listed fixture must still fail, so fixing a difference fails the test until you delete its line.
+`lox/` holds the [Crafting Interpreters](https://github.com/munificent/craftinginterpreters) test corpus, unchanged. It is the set the book's clox suite runs, which leaves out benchmarks and the early scanning and expression chapters. 174 of 246 fixtures pass. [DIVERGENCES](lox/DIVERGENCES) lists the other 72 with a reason each, such as no inheritance, read-only closures or stable variable types. A listed fixture must still fail, so fixing a difference fails the test until you delete its line.
 
 ## Write a fixture
 

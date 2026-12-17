@@ -12,7 +12,7 @@ func (p *parser) startsDefer() bool {
 
 func (p *parser) deferStatement() {
 	if p.function == nil {
-		p.ruleError(p.previous, "Cannot defer a call outside a function.")
+		p.ruleError(p.previous, "Can't defer a call outside a function.")
 	}
 	// Only the outermost call ending at the semicolon consumes deferStart.
 	// Receivers, indexes and argument expressions execute immediately.

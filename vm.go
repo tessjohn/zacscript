@@ -693,7 +693,7 @@ func (vm *VM) run() InterpretResult {
 					return InterpretRuntimeError
 				}
 				if binding.exception {
-					errorMessage = "Cannot rebind exception '" + binding.name + "'."
+					errorMessage = "Can't rebind exception '" + binding.name + "'."
 					break
 				}
 				if instruction == OpDefineGlobal {
@@ -1383,7 +1383,7 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 			_, found = receiver.asInstance().fields.Get(name)
 		} else {
 			if receiver.asInstance().class.delegateField(name.asString().text) != nil {
-				return fmt.Sprintf("Cannot delete delegate field '%s'.", name.asString().text)
+				return fmt.Sprintf("Can't delete delegate field '%s'.", name.asString().text)
 			}
 			found = receiver.asInstance().fields.Delete(name)
 		}
@@ -1416,7 +1416,7 @@ func (vm *VM) callListNative(native nativeFunction, count, slot int) (Value, str
 	case popNative:
 		if len(list.items) == 0 {
 			vm.failureKind = "IndexError"
-			return Value{}, "Cannot pop from an empty list."
+			return Value{}, "Can't pop from an empty list."
 		}
 		last := list.items[len(list.items)-1]
 		list.items[len(list.items)-1] = Value{}

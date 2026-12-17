@@ -66,14 +66,6 @@ for/fun_in_body.lox `fun` starts an anonymous function expression, so the error 
 if/fun_in_else.lox `fun` starts an anonymous function expression, so the error names the next token.
 if/fun_in_then.lox `fun` starts an anonymous function expression, so the error names the next token.
 while/fun_in_body.lox `fun` starts an anonymous function expression, so the error names the next token.
-constructor/return_value.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-function/too_many_arguments.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-function/too_many_parameters.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-method/too_many_arguments.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-return/at_top_level.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-this/this_at_top_level.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-this/this_in_top_level_function.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
-variable/use_local_in_initializer.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".
 limit/no_reuse_constants.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
 limit/too_many_constants.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
 limit/too_many_locals.lox Higher limits: 24-bit constant, local and capture indexes (ADR 0001).
@@ -81,4 +73,3 @@ limit/too_many_upvalues.lox Higher limits: 24-bit constant, local and capture in
 limit/loop_too_large.lox Reports an oversized loop at its `while` keyword, not at the closing brace.
 function/body_must_be_block.lox Recovery: stops after the first error where clox reports a follow-on error at end of file.
 function/missing_comma_in_parameters.lox Recovery: stops after the first error where clox reports a follow-on error at end of file.
-method/too_many_parameters.lox Wording: Zacscript says "Cannot" where upstream now says "Can't".

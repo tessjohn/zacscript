@@ -276,7 +276,7 @@ func (p *parser) raiseStatement() {
 	keyword := p.previous
 	if p.current.Type == TokenSemicolon {
 		if p.rescue == nil {
-			p.ruleError(keyword, "Cannot use bare 'raise' outside a rescue block.")
+			p.ruleError(keyword, "Can't use bare 'raise' outside a rescue block.")
 		} else {
 			p.chunk.writeLongInstruction(OpGetLocalLong, p.rescue.localCount, keyword.Line)
 		}
@@ -309,7 +309,7 @@ func (p *parser) retryStatement() {
 		return
 	}
 	if p.rescue == nil {
-		p.errorAt(keyword, "Cannot use 'retry' outside a rescue block.")
+		p.errorAt(keyword, "Can't use 'retry' outside a rescue block.")
 		return
 	}
 	p.chunk.span = keyword.sourceSpan
