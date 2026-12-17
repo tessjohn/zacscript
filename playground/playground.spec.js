@@ -42,29 +42,90 @@ test('the bundled interpreter runs every example', async ({ page }) => {
   await expect(page.locator('#next')).toBeDisabled();
 });
 
+async function run(page, source) {
+  await page.getByRole('textbox').focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText(source);
+  await page.keyboard.press('Control+Enter');
+}
+
 test('diagnostics, interruption and fresh runs', async ({ page }) => {
   const output = page.locator('#output');
   const status = page.locator('#status');
-  async function run(source) {
-    await page.getByRole('textbox').focus();
-    await page.keyboard.press('Control+a');
-    await page.keyboard.insertText(source);
-    await page.keyboard.press('Control+Enter');
-  }
-  await run('print ;');
+  await run(page, 'print ;');
   await expect(status).toHaveText('Compile error');
   await expect(output).toContainText('main.zac:1:');
-  await run('var x = 42; print x; while (true) {}');
+  await run(page, 'var x = 42; print x; while (true) {}');
   await expect(output).toHaveText('42');
   await page.click('#stop');
   await expect(status).toHaveText('Stopped');
-  await run('print x;');
+  await run(page, 'print x;');
   await expect(status).toHaveText('Runtime error');
   await expect(output).toContainText('main.zac:1:');
   await page.click('#clear');
   await expect(output).toBeEmpty();
-  await run('while (true) print "0123456789";');
+  await run(page, 'while (true) print "0123456789";');
   await expect(status).toContainText('64 KiB');
-  await run('print "café";');
+  await run(page, 'print "café";');
   await expect(output).toHaveText('café');
+});
+
+test('a silent loop times out, keeps prior output and releases Run', async ({ page }) => {
+  await run(page, 'print 42; while (true) {}');
+  await expect(page.locator('#status')).toHaveText('Timed out after 5 seconds.', { timeout: 10000 });
+  await expect(page.locator('#output')).toHaveText('42');
+  await run(page, 'print 7;');
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.locator('#output')).toHaveText('7');
+});
+
+test('switching lessons cancels the old deadline', async ({ page }) => {
+  await page.clock.install();
+  await run(page, 'while (true) {}');
+  await page.clock.fastForward(3000);
+  await page.click('#next');
+  await run(page, 'print 8; while (true) {}');
+  await expect(page.locator('#output')).toHaveText('8');
+  await page.clock.fastForward(2500);
+  await expect(page.locator('#status')).toHaveText('Running…');
+  await page.click('#stop');
+  await page.clock.fastForward(5000);
+  await expect(page.locator('#status')).toHaveText('Stopped');
+});
+
+test('source and memory limits leave the editor usable', async ({ page }) => {
+  const status = page.locator('#status');
+  const prefix = 'print 1; // ';
+  const source = prefix + 'é'.repeat((64 * 1024 - prefix.length) / 2);
+  await run(page, source + 'x');
+  await expect(status).toHaveText('Source exceeds 64 KiB.');
+  await run(page, source);
+  await expect(page.locator('#output')).toHaveText('1');
+  await expect(status).toHaveText('Finished successfully');
+  await run(page, 'var s = "a"; while (true) s = s + s;');
+  await expect(status).toHaveText('WASM memory exceeded 64 MiB.');
+  await run(page, 'print 9;');
+  await expect(page.locator('#output')).toHaveText('9');
+});
+
+test('drafts stay local and disappear on reload', async ({ page }) => {
+  const requests = [];
+  page.context().on('request', request => requests.push(request));
+  await page.getByRole('textbox').focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('print "private-draft-72692"; print ;');
+  await expect(page.locator('.cm-lintRange-error')).toHaveText(';');
+  await run(page, 'print "private-draft-72692";');
+  await expect(page.locator('#output')).toHaveText('private-draft-72692');
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  const workers = ['worker.js', 'analysis-worker.js'].map(path => new URL(path, page.url()).href);
+  for (const request of requests) {
+    expect(workers).toContain(request.url());
+    expect(request.method()).toBe('GET');
+    expect(request.postData()).toBeNull();
+    expect(JSON.stringify(request.headers())).not.toContain('private-draft-72692');
+  }
+  await page.reload();
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.getByRole('textbox')).not.toContainText('private-draft-72692');
 });

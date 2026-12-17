@@ -2,9 +2,11 @@
 
 Run `npm ci` and `npm run build` in this directory with Go 1.27, Node 24 and Python 3 installed. Serve `dist` with `python3 -m http.server 8000 -d dist` and open `/zacscript/` on that server. Rebuild after editing Go or web sources.
 
-Run `npx playwright install chromium` once or set `CHROME_PATH` to an installed Chrome executable. `npm test` serves the build at the project path and checks the examples, diagnostics, Stop, output limit and isolation between runs.
+Run `npx playwright install chromium` once or set `CHROME_PATH` to an installed Chrome executable. `npm test` serves the build at the project path and checks the examples, diagnostics, Stop, resource limits, draft privacy and isolation between runs.
 
-The browser compiles the Go WebAssembly module once. Each Run starts a fresh worker and VM with contract checks enabled, like `-contracts` on the CLI. Stop terminates the worker, and output over 64 KiB stops a run. The editor keeps separate drafts for each example until you reload the page. Scripts never leave the browser.
+Each Run starts a fresh worker and VM with contract checks enabled, like `-contracts` on the CLI. Use Stop at any time. The playground allows 64 KiB each for source and output, times out after five seconds and checks for WebAssembly memory growth beyond 64 MiB. Drafts stay in the browser until reload. See [Playground security and privacy](../docs/playground-security.md) for what these limits cover and the requirements for future editor features.
+
+Pause while typing to see compiler errors without running the draft. Hover over an underline for the message. Type a keyword or built-in name, or press Ctrl+Space to open suggestions. The editor checks drafts locally without AI.
 
 ## GitHub Pages
 

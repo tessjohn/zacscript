@@ -1,5 +1,7 @@
 import { basicSetup, EditorView } from 'codemirror';
 import { EditorState } from '@codemirror/state';
+import { completeFromList, ifNotIn } from '@codemirror/autocomplete';
+import { linter } from '@codemirror/lint';
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 import {
@@ -7,24 +9,35 @@ import {
   Hand, Layers, List, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable,
 } from 'lucide';
 import { examples } from './examples.js';
+import { analyze, loadModule, sourceWithinLimit } from './analysis.js';
 import './style.css';
 
 const $ = selector => document.querySelector(selector);
 const output = $('#output');
 const status = $('#status');
+const keywords = 'fun return print var const if else for in while next break class this nil true false begin rescue raise assert switch case default and or retry ignore exception delegate use as require ensure'.split(' ');
+const builtins = 'filter map reduce find any all sortBy groupBy mapKeys mapValues hasField delete clock str HashMap has len push pop insert remove'.split(' ');
+const keyword = new RegExp(`(?:${keywords.join('|')})\\b`);
 const language = StreamLanguage.define({
+  languageData: {
+    autocomplete: ifNotIn(['string', 'comment'], completeFromList([
+      ...keywords.map(label => ({ label, type: 'keyword' })),
+      ...builtins.map(label => ({ label, type: 'function' })),
+    ])),
+  },
   token(stream) {
     if (stream.eatSpace()) return null;
     if (stream.match(/\/\/.*/)) return 'comment';
     if (stream.match(/"[^"]*"?/)) return 'string';
     if (stream.match(/\d+(\.\d+)?/)) return 'number';
-    if (stream.match(/(fun|return|print|var|const|if|else|for|in|while|next|class|this|nil|true|false|begin|rescue|raise|assert|switch|case|default|and|or|retry|ignore|exception|delegate|use|as|require|ensure)\b/)) return 'keyword';
+    if (stream.match(keyword)) return 'keyword';
     if (stream.match(/\w+(?=\s*\()/)) return 'variableName.function';
     if (!stream.match(/\w+/)) stream.next();
     return null;
   },
 });
 const extensions = [basicSetup, language, EditorView.lineWrapping,
+  linter(analyze, { delay: 250 }),
   EditorView.contentAttributes.of({ 'aria-label': 'Zacscript editor' }),
   syntaxHighlighting(HighlightStyle.define([
     { tag: tags.keyword, color: '#8434bf' },
@@ -38,8 +51,10 @@ const editor = new EditorView({ parent: $('#code') });
 let selected;
 let worker;
 let module;
+let deadline;
 
 function finish(label, state = '') {
+  clearTimeout(deadline);
   worker?.terminate();
   worker = null;
   $('#run').hidden = false;
@@ -50,8 +65,11 @@ function finish(label, state = '') {
 
 async function run() {
   if (worker) return;
-  const source = editor.state.doc.toString();
   output.textContent = '';
+  const source = sourceWithinLimit(editor.state.doc);
+  if (source === null) {
+    return finish('Source exceeds 64 KiB.', 'error');
+  }
   status.textContent = module ? 'Running…' : 'Loading interpreter…';
   status.className = '';
   $('#run').hidden = true;
@@ -60,17 +78,23 @@ async function run() {
   try {
     current = new Worker('worker.js');
     worker = current;
-    current.onerror = event => finish(event.message || 'Could not start interpreter', 'error');
+    current.onerror = event => {
+      if (worker === current) finish(event.message || 'Could not start interpreter', 'error');
+    };
     current.onmessage = ({ data }) => {
+      if (worker !== current) return;
       if (data.text) output.append(data.text);
       else if (data.error) finish(data.error, 'error');
       else if (data.code === 0) finish('Finished successfully', 'success');
       else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
     };
-    module ??= await WebAssembly.compileStreaming(fetch('zacscript.wasm'));
+    module ??= await loadModule();
     if (worker !== current) return;
     status.textContent = 'Running…';
     current.postMessage({ module, source });
+    deadline = setTimeout(() => {
+      if (worker === current) finish('Timed out after 5 seconds.', 'error');
+    }, 5000);
   } catch (error) {
     if (!current || worker === current) finish(error.message, 'error');
   }

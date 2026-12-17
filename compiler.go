@@ -32,6 +32,7 @@ type parser struct {
 	previous   Token
 	vm         *VM
 	lint       *globalLint
+	report     func(sourceSpan, string)
 	hadError   bool
 	panicMode  bool
 	classDepth int
@@ -154,8 +155,17 @@ func ruleFor(kind TokenType) parseRule {
 }
 
 func compile(source string, chunk *Chunk, vm *VM, lint *globalLint) bool {
+	return compileWithReporter(source, chunk, vm, lint, nil)
+}
+
+func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, report func(sourceSpan, string)) bool {
 	if uint64(len(source)) > math.MaxUint32 {
-		fmt.Fprintln(os.Stderr, "Source exceeds the 32-bit source offset limit.")
+		const message = "Source exceeds the 32-bit source offset limit."
+		if report != nil {
+			report(sourceSpan{}, message)
+		} else {
+			fmt.Fprintln(os.Stderr, message)
+		}
 		return false
 	}
 	chunk.source = newSourceFile(vm.sourcePath, source)
@@ -165,6 +175,7 @@ func compile(source string, chunk *Chunk, vm *VM, lint *globalLint) bool {
 	vm.compiling = chunk
 	defer func() { vm.compiling = nil }()
 	p := parser{functionCompiler: &functionCompiler{chunk: chunk}, scanner: NewScanner(source), vm: vm, lint: lint,
+		report:       report,
 		knownClasses: make(map[string]*ObjClass), pendingConstants: make(map[string]Value), definedGlobals: make(map[string]bool),
 		exceptions: make(map[string]bool), globalUses: make(map[string]bool),
 		pendingGlobalTypes: make(map[string]staticType), classDelegates: make(map[string][]delegateSpec)}
@@ -1373,6 +1384,10 @@ func (p *parser) errorAt(token Token, message string) {
 	}
 	p.panicMode = true
 	p.hadError = true
+	if p.report != nil {
+		p.report(token.sourceSpan, message)
+		return
+	}
 	location := ""
 	switch token.Type {
 	case TokenEOF:

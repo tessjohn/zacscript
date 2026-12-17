@@ -1,7 +1,7 @@
 self.onmessage = async ({ data }) => {
   try {
     self.source = data.source;
-    const go = new Go();
+    const go = createRuntime();
     const decoder = new TextDecoder();
     let remaining = 64 * 1024;
     let writes = 0;
