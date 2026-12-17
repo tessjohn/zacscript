@@ -1,0 +1,268 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zacscript feature comparison</title>
+<style>
+:root{color-scheme:light dark;--fg:light-dark(#202629,#e5e8e9);--quiet:light-dark(#58646a,#b3bfc3);--line:light-dark(#dce2e4,#414649);--bg:light-dark(#fff,#1d2022);--accent:light-dark(#006853,#73dfc8);--tint:light-dark(#ecf7f3,#183731)}*{box-sizing:border-box}body{margin:0;color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding:14px}h1{font-size:19px;margin:0;letter-spacing:-.4px}p{color:var(--quiet);font-size:13px;margin:6px 0 12px}form{display:flex;gap:6px;flex-wrap:wrap}input,select,button{font:inherit;background:var(--bg);color:inherit;border:1px solid var(--line);padding:7px;border-radius:6px;min-width:0}input{flex:2 1 165px}select{flex:1 1 130px}button{cursor:pointer}output{display:block;margin:10px 0;font-size:13px;font-weight:600;color:var(--accent)}section{height:62vh;min-height:320px;overflow:auto;border-block:1px solid var(--line)}table{width:100%;border-spacing:0;table-layout:fixed;font-size:13px;text-align:left}td,th{padding:9px 7px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}thead th{position:sticky;top:0;background:var(--bg);z-index:1}th:first-child{width:18%}tr>:nth-child(2){width:22%;background:var(--tint);color:var(--accent)}tbody th[colspan]{background:var(--bg);color:var(--quiet);font-size:12px;letter-spacing:.04em;text-transform:uppercase}small{display:block;font-weight:500;color:var(--quiet);font-size:11px}a{color:var(--accent)}@media(max-width:720px){body{padding:9px}table,tbody,tr,td,th{display:block}thead{display:none}tr{display:grid;grid-template-columns:1fr 1fr}tr>:first-child,tr>:nth-child(2){grid-column:1/-1;width:100%}td:before{content:attr(data-label);display:block;font-size:11px;font-weight:700;color:var(--quiet)}td,th{padding:7px}tbody th[colspan]{padding-top:14px}}
+</style>
+<style>@media(max-width:720px){#area,#q{flex-basis:100%}}</style>
+<h1 class="ui-title">Zacscript combines contracts, bounded retries and cleanup that preserves the original error.</h1>
+<p>Five languages · Zacscript main <a href="https://github.com/tessjohn/zacscript/commit/a28b084" target="_blank">a28b084</a> · 17 Dec 2026. Each row names the closest equivalent. Manual workarounds and packages are not native syntax.</p>
+<form><input type="search" id="q" placeholder="Search, e.g. retry, UTF-8, sort" aria-label="Search features"><select id="area" aria-label="Feature group"><option value="">All groups</option></select><select id="status" aria-label="Zacscript status"><option value="">All statuses</option><option value="+">Shipped</option><option value="~">Different or limited</option><option value="-">Missing</option><option value="?">Proposed</option><option value="*">Unshipped</option></select><button type="reset">Reset</button></form>
+<output aria-live="polite"></output><section aria-label="Comparison results" tabindex="0"><table><thead><tr><th>Feature</th><th>Zacscript</th><th>Ruby</th><th>Python</th><th>Go</th><th>Rust</th></tr></thead><tbody></tbody></table></section>
+<p>Scope: Zacscript’s public language, built-ins, runtime, tools and common gaps. Ruby 3.x, Python 3, modern Go and stable Rust are reference points, not an inventory of every ecosystem package. “Different” includes intentional choices. Counts are rows, not a score.</p>
+<p>Evidence: <a target="_blank" href="https://github.com/tessjohn/zacscript/tree/a28b084/docs">Guide and ADRs</a> · <a target="_blank" href="https://github.com/tessjohn/zacscript/tree/a28b084">Compiler, VM and tests</a> · <a target="_blank" href="https://docs.ruby-lang.org/en/3.4/">Ruby</a> · <a target="_blank" href="https://docs.python.org/3/">Python</a> · <a target="_blank" href="https://go.dev/ref/spec">Go</a> · <a target="_blank" href="https://doc.rust-lang.org/reference/">Rust</a></p>
+<script type="text/plain" id="data">
+#Source and scope
+Statement ends|+Semicolon|Newline or ;|Newline or ;|Automatic ;|; or tail expression
+Grouping|+Parentheses|Parentheses|Parentheses|Parentheses|Parentheses
+Block syntax|+Braces|end or blocks|Indentation|Braces|Braces
+Line comments|+//|#|#|//|//
+Block comments|+/* … */|=begin / =end|Repeated #|/* … */|Nested /* … */
+Documentation|+///|RDoc comments|Docstrings|Doc comments|/// and //!
+Shebang|+First line #!|Yes|Yes|No in Go source|Yes
+Identifiers|~ASCII letters, digits, _; no leading digit|Unicode|Unicode|Unicode|Unicode
+Case sensitivity|+Yes|Yes|Yes|Yes|Yes
+Variable declaration|+var|Assignment|Assignment|var or :=|let, let mut
+No initializer|+nil for flexible var|No standalone local declaration|Annotation alone leaves name unbound|Zero value|Must initialize before read
+Local scope|+Block|Method and block rules|Function, not ordinary if blocks|Block|Block
+Shadowing|+Inner scope|Block parameters|Nested scopes|Inner scope|Even same block with let
+Global redeclaration|+New type when executed|Rebind|Rebind|No duplicate package declarations|No duplicate module items
+Constants|+const, folded scalar expressions|Reassignment warns|Final hint|const|const
+Unbound read|+NameError for globals|NameError for unknown bare name|NameError|Compile error|Compile error
+#Numbers and operators
+Number representation|~num, float64|Integer and Float|int and float|Integers and floats|Integers and floats
+Exact integers|~All through ±2⁵³|Arbitrary precision|Arbitrary precision|Fixed widths; exact constants|Fixed widths
+Decimals for money|-No decimal type|BigDecimal library|decimal|math/big.Rat or external|External crate
+Complex numbers|-No|Complex|complex|complex64/128|num-complex crate
+Exponent literals|-1e3 rejected|Yes|Yes|Yes|Yes
+Hex and binary literals|-Decimal only|0x, 0b|0x, 0b|0x, 0b|0x, 0b
+Digit separators|-No|_|_|_|_
+Add / subtract / multiply|+ + − ×|+ − ×|+ − ×|+ − ×|+ − ×
+Division|+ / gives float|Integer floor or float|/ gives float|Depends on type|Depends on type
+Integer division|-No|div|//|Integer / truncates|Integer / truncates
+Remainder|+% divisor sign|% divisor sign|% divisor sign|% dividend sign, integer|% dividend sign
+Divide by zero|~1/0 → +Inf, 0/0 → NaN|Integer error; Float IEEE|ZeroDivisionError|Integer panic; runtime floats IEEE-like|Integer panic; floats IEEE
+Modulo by zero|+ArithmeticError|Integer ZeroDivisionError|ZeroDivisionError|Integer panic|Integer panic; float NaN
+Power|+** right associative|**|**|math.Pow|pow, powf, powi
+Unary minus|+ -2**2 → -4|−4|−4|No **|No **
+Assignment result|+Stored value|Stored value|:= expression|Statement|Unit ()
+Compound updates|+ += -= *= /= %= on names, fields and entries|Yes|Yes|Yes|Yes
+Increment / decrement|~Use += 1 or -= 1|Use +=|Use +=|++ and -- statements|Use +=
+Equality|+ == and !=|== and !=|== and !=|== and !=|== and !=
+Object identity|~== on instances, functions and maps|equal?|is|Pointers; maps not comparable to each other|ptr::eq for references
+Ordering|~Numeric only|Comparable values|Comparable values|Ordered types|PartialOrd
+Truthiness|+Only nil and false are falsey|nil and false|Also zero and empty|bool only|bool only
+Short circuit|+and / or return operands|&& / or variants return operands|and / or return operands|Boolean && / OR|Boolean && / OR
+Negation|+!|! or not|not|!|!
+Logical aliases|*not, && and double-bar OR local only|Both forms|Words only|Symbols only|Symbols only
+Conditional value|+condition ? a : b|?: or if|a if condition else b|if statement|if expression
+Bitwise and shifts|-No|Yes|Yes|Yes|Yes
+Chained comparisons|~Write two comparisons with and|Explicit conjunction|a < b < c|Explicit conjunction|Explicit conjunction
+Nil coalescing|~Explicit nil test; or also replaces false|Explicit test or truthy fallback|is None test|Explicit check|unwrap_or
+Safe navigation|-No|&.|Explicit guard|Explicit guard|Option::map or ?
+#Types and conversion
+Type model|+Inferred fixed types plus flexible values|Dynamic|Dynamic, optional hints|Static|Static with ownership
+Local annotations|+var x:num|RBS or tooling|x: int|var x int|let x: i32
+Flexible values|+Uninitialized, nil or unknown inference|Default|Default|any|Enums or dyn Any
+Parameter and return types|+Optional, enforced|Tooling|Hints by default|Required signatures|Required on named functions
+Compile-time mistakes|+Known incompatible types rejected|External checker|External checker|Compiler|Compiler
+Dynamic type checks|+Typed stores, calls and returns|Manual or library|Manual or library|Assertions on interfaces|Downcasting or matching
+Boolean|+bool, true / false|true / false|bool, True / False|bool|bool
+Absent value|+nil|nil|None|nil for specific kinds|Option::None
+Optional annotation|+T? permits nil|RBS optional|Optional[T]|Pointer or explicit status|Option<T>
+Mandatory nil handling|~Runtime errors possible|No|Optional checker|No|Option must be handled or unwrapped
+Type tests|-No general typeof|is_a?|isinstance|Type switch|match / Any
+Generics|-Typed lists only|RBS tooling|Type parameters|Type parameters|Type parameters
+Union types|-No|RBS|Union|Constraint type sets|Enums
+Type aliases|-No|RBS|type alias|type =|type alias
+Convert to text|+str(x)|to_s|str|fmt.Sprint|to_string / Display
+Parse a number|-num is a type name|Integer / Float|int / float|strconv|parse
+Convert to boolean|~!!x|!!x|bool|Explicit comparison|Explicit comparison
+Format numbers|~str uses decimal, print uses %g|format|format, f-strings|fmt, strconv|format!
+#Strings and Unicode
+String literals|+Double quotes|Single or double|Single or double|Double or backtick|Double quotes
+Multiline text|+Literal newlines|Heredoc or multiline|Triple quotes|Raw literals|Multiline literals
+Raw strings|-No|Single quotes limit escapes|r prefix|Backticks|r prefix
+Escape handling|+Quote, backslash, n, r, t and escaped interpolation; unknown preserved|Depends on quotes|Escape sequences|Escape sequences|Escape sequences
+Interpolation|+${expression}, left to right|#{expression}|f-strings|fmt.Sprintf|format!
+Concatenation|+String + string|+|+|+|String + &str
+Repetition|-Loop|*|*|strings.Repeat|repeat
+Mutability|~Immutable|Usually mutable|Immutable|Immutable|String mutable, &str borrowed
+Length|+len counts code points|length in characters|len in code points|len bytes; utf8.RuneCountInString|len bytes; chars().count()
+Indexing|+One code point as str|Character string|Character string|Byte or []rune|chars().nth, no integer str indexing
+Slicing|+s[start:end], strict, omitted bounds|Ranges, offset/length|Slices clamp|Byte offsets|UTF-8 byte boundaries
+Negative indices|~IndexError|Yes|Yes|No|No
+Iteration|+One code point at a time|each_char|for|range yields rune|chars()
+Grapheme clusters|-Combining marks separate|grapheme_clusters|External regex package|External package|unicode-segmentation crate
+Split|-No helper|split|split|strings.Split|split
+Join|-No helper|Array#join|str.join|strings.Join|slice.join
+Trim|-No helper|strip|strip|strings.TrimSpace|trim
+Replace|-No helper|gsub|replace|strings.ReplaceAll|replace
+Substring search|-Manual slice loop|include?|in|strings.Contains|contains
+Prefix and suffix|-Manual slices|start_with? / end_with?|startswith / endswith|strings.HasPrefix / HasSuffix|starts_with / ends_with
+Upper / lower case|-No|upcase / downcase|upper / lower|strings.ToUpper / ToLower|to_uppercase / to_lowercase
+Text ordering|~sortBy accepts string keys; < rejects strings|<|<|<|<
+Regular expressions|-No|Regexp|re|regexp|regex crate
+#Collections and callbacks
+Dynamic list|+List literal [1,2]|Array|list|Slice|Vec
+Fixed-size array|-No distinct type|Array|Tuple is immutable|[N]T|[T; N]
+Typed list|+[T], runtime item checks|RBS|list[T] hints|[]T|Vec<T>
+Heterogeneous list|+Flexible list|Array|list|[]any|Enum or trait objects
+Indexed replacement|+xs[i]=v, no implicit growth|Can grow|Strict|Strict|Strict
+Append|+push|push|append|append|push
+Remove last|+pop|pop|pop|Reslice|pop returns Option
+Insert at index|+insert|insert|insert|slices.Insert|insert
+Remove at index|+remove|delete_at|pop(i)|slices.Delete|remove
+List slice|-Strings only|Range|Slice copy|Shared backing array|Borrowed slice
+List equality|+Recursive contents|Contents|Contents|slices.Equal or custom|PartialEq
+List membership|~any(xs, x=>x==v)|include?|in|slices.Contains|contains
+Reverse|-Manual|reverse|reversed|slices.Reverse|reverse
+Hash map|+HashMap()|Hash|dict|map|HashMap
+Map literal|-Create then assign|{k => v}|{k:v}|map[K]V{…}|HashMap::from
+Typed map|-No|RBS|dict[K,V] hints|map[K]V|HashMap<K,V>
+Map keys|~str, num except NaN, bool, nil|hash and eql?|Hashable|Comparable|Eq + Hash
+Map lookup|+m[k], missing raises KeyError|[] defaults nil, fetch raises|[] raises KeyError|Zero value with optional ok|get returns Option
+Presence check|+has(m,k), even for nil|key?|in|v, ok := m[k]|contains_key
+Map removal|+delete returns bool|delete|pop or del|delete|remove
+Map equality|~Identity|Contents|Contents|maps.Equal|Contents
+Map iteration|+Snapshot keys, skip deleted, order unspecified|Insertion order|Insertion order|Unspecified order|HashMap unordered
+Map keys / values views|-Loop for keys, read each value|keys / values|keys / values|maps.Keys / Values|keys / values
+Length of collections|+len|size|len|len|len
+Sets|-Map workaround|Set library|set|map[T]struct{}|HashSet
+Tuples|-Use list or object|Array idiom|tuple|Multiple results|Tuple
+Comprehensions|-Use callbacks|Enumerable|Yes|Loops|Iterator chains
+Callback convention|+item or key,value; eager|Blocks|Functions or comprehensions|Functions and loops|Closures and iterators
+Select matching entries|+filter, list or map|select|filter / comprehension|Loop|filter
+Transform list|+map|map|map|Loop|map
+Accumulate|+reduce with initial value|reduce|functools.reduce|Loop|fold
+Find first|+find, item or [key,value], else nil|find|next with default|slices.IndexFunc|find
+Any match|+any, short-circuit|any?|any|slices.ContainsFunc|any
+All match|+all, true on empty|all?|all|Loop|all
+Stable sorting|+sortBy, numeric or string keys once|sort_by, stability not guaranteed|sorted(key=)|slices.SortStableFunc|sort_by_cached_key
+Group by key|+groupBy into map of lists|group_by|defaultdict; groupby groups adjacent|Map and loop|fold or itertools crate
+Transform values|+mapValues|transform_values|Dict comprehension|Loop|map and collect
+Transform keys|+mapKeys rejects collisions|transform_keys|Dict comprehension|Loop|map and collect
+Preserve typed results|~filter and sortBy yield flexible lists|Dynamic|Dynamic|Typed slices|Typed collections
+Sum / extrema|~reduce, no sum/min/max names|sum, min, max|sum, min, max|Loop, slices.Min/Max|sum, min, max
+Lazy pipelines|-No|Enumerator::Lazy|Generators|iter.Seq|Iterator
+#Control flow and functions
+Branch|+if / else|if / elsif|if / elif|if / else|if / else
+Multiway choice|+switch, case, default; first equal wins|case / when|match|switch|match
+Pattern matching|-No|case / in|match|Type switch only|match, if let
+Destructuring|-No|Multiple assignment|Unpacking|Multiple results|Patterns
+While|+while|while|while|for condition|while
+Counting loop|+for(init; test; update)|times or step|range|Three-clause for|Range loop
+Open-ended loop|+for (;;)|loop|while True|for {}|loop
+For each|+for (var x in xs), live list length|each|for in|range|for in
+Range value|-No|.. or ...|range|range over integer|.. or ..=
+Break|+break|break|break|break|break
+Continue|+next|next|continue|continue|continue
+Labeled exits|-No|catch / throw idiom|No|Labels|Labels
+Named function|+fun|def|def|func|fn
+Anonymous function|+fun(x){return x;}|Proc|lambda expression|func literal|Closure
+Short closure|+x => x+1 or (a,b) => a+b|->(x){x+1}|lambda x:x+1|func literal|Closure syntax
+Capture|~Effectively final locals, parameters and this|Shared bindings|Enclosing cells|Shared variables|Borrow or move
+Rebind capture|~Compiler rejects, including earlier reassignment|Allowed|nonlocal|Allowed|FnMut with mutable binding
+Mutate captured object|+Allowed|Allowed|Allowed|Allowed|Borrowing rules
+Loop captures|+Current for-in value per iteration|Block parameters per call|Late binding by default|Fresh := variables since 1.22|Move per iteration possible
+First-class calls|+Pass, return or store functions and methods|Proc, Method|Functions|Functions|Functions, closures
+Arity|+Fixed; up to 255 arguments|Flexible forms|Flexible forms|Fixed or variadic|Generally fixed
+Default parameters|-No|Yes|Yes|No|No
+Named arguments|-No|Keywords|Keywords|No|No
+Variadic definition|-No|*args|*args|...T|No ordinary variadics
+Return|+return, implicit nil|Last expression|Implicit None|Explicit for results|Tail expression or ()
+Multiple results|-List workaround|Array packing|Tuple packing|Multiple results|Tuple
+Recursion|~63 active user calls including helpers|Stack limited|Recursion limit|Growing stack|Stack limited
+Generators|-No|Enumerator|yield|Iterator functions|Iterator trait
+#Classes and delegation
+Class or record|+class|class|class|struct|struct
+Construction|+Class call, init returns instance|new, initialize|__new__, __init__|Literal or factory|Literal or associated function
+Receiver|+this|self|self convention|Named receiver|self
+Saved method|+Retains receiver|method(:name)|Bound method|Method value|Closure wrapper
+Open fields|+Dot or computed string name|Instance variables|Attributes, getattr|Declared fields|Declared fields
+Field presence|+hasField checks own fields|instance_variable_defined?|vars or hasattr|Static or reflect|Static
+Remove field|+delete, ordinary own fields|remove_instance_variable|delattr|No|No
+Field shadowing|+Own field wins over method|Separate field names|Depends on descriptor|Static selection|Static selection
+Declared typed fields|?ADR 0011 phase 2|RBS|Annotations|Struct fields|Struct fields
+Inheritance|~Deliberately omitted|Single plus mixins|Multiple|No|No
+Composition|+Named parts|Yes|Yes|Yes|Yes
+Automatic forwarding|+delegate, no field promotion|Forwardable library|__getattr__ convention|Embedding promotes methods and fields|Explicit impl
+Selective forwarding|+Method allowlist, excludes init|def_delegators|Wrapper|Wrapper|Wrapper
+Forwarding conflicts|+Depth and explicit lists, ambiguous names fail|Lookup order|MRO|Shallowest unique selector|Qualified trait calls
+Replaceable delegate|+Saved forwarder follows replacement|Wrapper dependent|Wrapper dependent|Interface field|Trait object field
+Structural compatibility|~Required method names; arity checked at call|Duck typing|Protocol hints|Interface signatures|Explicit trait impl
+Compile-time forwarding checks|?Partial now, stronger checks proposed|Tooling|Tooling|Compiler|Compiler
+Visibility|-No private members|Method visibility|Conventions, name mangling|Package export rules|pub and module scope
+Static methods|-No|Class methods|staticmethod|Package functions|Associated functions
+Enums|-No|Constants or libraries|enum|iota convention|enum
+Operator overloads|~No user hooks|Methods|Special methods|No|Traits
+#Errors, resources and contracts
+Recoverable failures|+begin / rescue|begin / rescue|try / except|error values|Result
+Custom error|+exception short form or class|Exception subclass|Exception subclass|Implement error|Enum or struct
+Built-in failures|+KeyError, IndexError, ArithmeticError, NameError, PropertyError, AssertionError, StackOverflowError, TypeError|Exception hierarchy|Exception hierarchy|Errors and panics|Errors and panics
+Selective recovery|+Exact classes, ordered handlers|Subclass matching|Subclass matching|errors.Is / As|match
+Multiple filters|+Comma-separated classes|Comma list|Tuple|Multiple tests|Pattern alternatives
+Closed error families|+exception family|Class list or hierarchy|Tuple of classes|Sentinels or interfaces|Enum variants
+Error binding|+rescue Type(e)|rescue Type => e|except Type as e|err variable|Err(e)
+Raise / rethrow|+raise value; bare raise;|raise|raise|Return or wrap|Err or ?
+Explicit cause|+Exception constructor|cause:|raise from|%w|Error::source
+Implicit cause|+New failure during rescue|cause|__context__|Manual|Manual
+Diagnostics|+Read-only kind, message, frames, stack, file, line, column, function|backtrace|traceback|runtime / debug|Backtrace
+Ignore known failure|+ignore; alone in named handler|Empty rescue possible|pass|Explicit discard|let _ =
+Empty rescue checks|+Rejects empty or redundant handlers|Lint|Lint|Lint|Lint
+Retry|+retry; restarts body without rollback|retry|Loop|Loop|Loop
+Bounded retry|+retry(n), n extra attempts|Counter|Loop|Loop|Loop
+Resource scope|+use, optional as binding|Block or ensure|with|defer|RAII / Drop
+Entry and exit|+acquire, release(nil or error), nested reverse order|API-specific|__enter__, __exit__|Deferred calls in reverse|Drop order
+Cleanup failure|+Primary preserved, cleanupFailures list|Can replace with cause|Chaining or groups|errors.Join manually|Explicit Result handling
+General finally|~use for managed resources|ensure|finally|defer|Drop
+Assertions|+assert, optional message, always checked|Testing library|assert, removable|Manual or tests|assert!, debug_assert!
+Preconditions|+require|Library|Library|Manual|Manual or crate
+Postconditions|+ensure after cleanup|Library; ensure means cleanup|Library|Manual|Manual or crate
+Previous state|+old(expr) captures once, shallow|Manual or library|Manual or library|Manual|Manual
+Return in contract|+result|Library|Library|Manual|Manual
+Contract mode|+Debug and tests default on; violation bypasses rescue|Library|Library|Manual|Crate or assertions
+#Modules, I/O and libraries
+Output|+print adds newline|puts|print|fmt.Println|println!
+Input|-No script stdin|gets|input|bufio|std::io
+Arguments|-One script path, no script argv|ARGV|sys.argv|os.Args|env::args
+File access|-No script API|File|open, pathlib|os|std::fs
+Environment|-No|ENV|os.environ|os|std::env
+Exit status|-No script exit function|exit|sys.exit|os.Exit|process::exit
+Time|~clock elapsed seconds|Time|time, datetime|time|Instant, SystemTime
+Math library|-Only arithmetic operators|Math|math|math|Float methods
+Random|-No|Random|random|math/rand|rand crate
+JSON|?ADR 0026 only on main|json library|json|encoding/json|serde_json crate
+CSV|-No|csv library|csv|encoding/csv|csv crate
+HTTP|-No|Net::HTTP|urllib|net/http|External crate
+Database|-No|Gems|sqlite3|database/sql plus driver|External crates
+Processes|-No|Process|subprocess|os/exec|std::process
+Binary buffers|-No dedicated bytes|Binary string|bytes|[]byte|Vec<u8>
+Modules and imports|-One source file|require, modules|import|Packages|mod, use
+Dependency manager|-No|RubyGems, Bundler|pip and project tools|go mod|Cargo
+Concurrent scripts|-One interpreting caller|Thread, Fiber|threading, asyncio|Goroutines, channels|Threads, futures
+Foreign functions|-No script FFI|Fiddle|ctypes|cgo|extern
+#Tools and execution
+Interactive prompt|+Single-line REPL|IRB|Python REPL|External tools|External tools
+Compile check|+ -check, no execution|ruby -c|py_compile|go build|cargo check
+Lint|+ -lint, advisory warnings|RuboCop|Ruff|go vet|Clippy
+Diagnostics|+Source spans, Unicode columns, -debug excerpts|Source locations|Tracebacks|Compiler diagnostics|Compiler diagnostics
+Trace|+ -trace stack and instructions|TracePoint|sys.settrace|runtime/trace|Tracing crates
+Documentation tests|+/// assert with -test, isolated per case|External tools|doctest|Example tests|rustdoc tests
+Contract switches|+ -contracts, -contracts=false, -debug|Library|Library|Manual|Feature flags
+Formatter|-No shipped formatter|RuboCop|Black or Ruff|gofmt|rustfmt
+Language server|-None shipped in this revision|Ruby LSP|Pyright and others|gopls|rust-analyzer
+Browser playground|+WASM worker, examples, stop and reset|ruby.wasm|Pyodide|Go Playground|Rust Playground
+Default execution|+Bytecode VM|CRuby bytecode|CPython bytecode|Native compiler|Native compiler
+Ahead-of-time output|~ -emit-go numeric subset|External tooling|External tooling|go build|rustc / Cargo
+Optimization|+Guarded numeric loops and fused operations|VM specialization|Adaptive interpreter|Compiler|Compiler
+Automatic JIT|?No native JIT shipped|Optional YJIT|Experimental CPython builds|No standard JIT|No standard JIT
+Memory model|+Go GC plus interned string tracing|Tracing GC|CPython reference counts and cycle GC|Tracing GC|Ownership and Drop
+Concurrent collection|~Experimental string collector, internal only|Implementation dependent|Implementation dependent|Concurrent GC|No mandatory GC
+CLI exit codes|+0 success, 64 usage, 65 compile, 70 runtime, 74 file I/O|Process status|Process status|Process status|Process status
+</script>
+<script>
+const $=s=>document.querySelector(s),area=$('#area'),q=$('#q'),statusFilter=$('#status'),rows=[],labels=[...document.querySelectorAll('thead th')].map(x=>x.textContent);let group;
+for(const line of $('#data').textContent.trim().split('\n')){if(line.startsWith('#')){group=line.slice(1);area.add(new Option(group,group));continue}const cells=line.split('|'),state=cells[1][0];cells[1]=cells[1].slice(1).trim();rows.push({group,state,cells,search:[group,...cells].join(' ').toLowerCase()})}
+function render(){const matching=rows.filter(r=>(!area.value||area.value===r.group)&&(!statusFilter.value||statusFilter.value===r.state)&&r.search.includes(q.value.trim().toLowerCase()));const body=$('tbody');body.replaceChildren();let prev;for(const r of matching){if(prev!==r.group){const th=document.createElement('th');th.colSpan=6;th.textContent=prev=r.group;body.insertRow().append(th)}const tr=body.insertRow();r.cells.forEach((v,i)=>{const el=document.createElement(i?'td':'th');el.textContent=v;el.dataset.label=labels[i];if(i===1&&r.state!=='+'){const tag=document.createElement('small');tag.textContent=[...statusFilter.options].find(o=>o.value===r.state).text;el.append(tag)}tr.append(el)})} $('output').textContent=matching.length?`${matching.length} of ${rows.length} features · ${new Set(matching.map(r=>r.group)).size} groups`:'No results. Clear your search or reset the filters.';$('section').scrollTop=0}
+function refresh(){render();const out=$('output');out.textContent=out.textContent.replace('· 1 groups','· 1 group')}
+q.oninput=refresh;area.onchange=refresh;statusFilter.onchange=refresh;$('form').onreset=()=>{q.value=area.value=statusFilter.value='';refresh()};$('form').onsubmit=e=>e.preventDefault();refresh();
+</script></html>

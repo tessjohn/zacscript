@@ -142,6 +142,8 @@ The interpreter supports functions, [closures](docs/adr/0025-read-only-closures.
 
 The [language guide](docs/language-specification.md) explains the current rules through small Zacscript examples and expected output. It also covers deliberate differences from Lox and unsupported features. Precise limits and test references appear at the end; rule identifiers support future test mapping, not a claim of complete coverage.
 
+Compare [contracts, retries and cleanup](docs/reliability-features.md) with Ruby, Python, Go and Rust. For all 238 features, download the [interactive comparison](docs/feature-comparison.html) and open it in a browser.
+
 ## How Zacscript started
 
 [TrumpScript](https://github.com/samshadwell/TrumpScript) gave me the idea of building a language around a person. I wondered what a language designed around Zac's principles would look like. Before I'd written a single class, I had my first rule: no inheritance. Just delegation.
