@@ -4,12 +4,30 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 )
 
 type globalLint struct {
+	emitted      int
 	warnings     []string
 	declarations map[string]struct{}
 	references   []Token
+}
+
+func (vm *VM) checkSource(source string, lint *globalLint) bool {
+	var chunk Chunk
+	if !compile(source, &chunk, vm, lint) {
+		return false
+	}
+	if lint != nil {
+		lint.warn(os.Stderr, vm, chunk.source)
+	}
+	if lint == nil || lint.emitted == 0 {
+		fmt.Fprintln(os.Stderr, "May the Force be with you.")
+	} else {
+		lint.flushSummary(os.Stderr)
+	}
+	return true
 }
 
 func (lint *globalLint) warn(output io.Writer, vm *VM, source *sourceFile) {
@@ -38,4 +56,17 @@ func (lint *globalLint) warn(output io.Writer, vm *VM, source *sourceFile) {
 		}
 		fmt.Fprintln(output)
 	}
+	lint.emitted = len(lint.warnings) + len(warned)
+}
+
+func (lint *globalLint) flushSummary(output io.Writer) {
+	if lint == nil || lint.emitted == 0 {
+		return
+	}
+	noun := "warnings"
+	if lint.emitted == 1 {
+		noun = "warning"
+	}
+	fmt.Fprintf(output, "\n%d %s.\n\nI have a bad feeling about this.\n", lint.emitted, noun)
+	lint.emitted = 0
 }

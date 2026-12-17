@@ -1281,6 +1281,8 @@ Put flags before the script path: `go run . -lint example.zac` or `go run . -tra
 - `-h` or `-help` displays help successfully.
 - Options stop being parsed at the first positional path.
 
+When `-lint` emits warnings, the CLI prints their total once, followed by “I have a bad feeling about this.” A successful `-check` with no warnings prints “May the Force be with you.” Both messages go to standard error and leave program output and exit codes unchanged.
+
 The interactive prompt displays `>` followed by a space. Globals survive across lines. Compile/runtime errors do not exit the prompt or undo earlier successful state changes. EOF ends normally, even without a final newline.
 
 | Built executable exit code | Meaning |

@@ -282,6 +282,7 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 			return true
 		}
 	}
+	vm.lint.flushSummary(os.Stderr)
 	err.report(os.Stderr, vm.excerpts)
 	vm.reported = true
 	return false

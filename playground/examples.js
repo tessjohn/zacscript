@@ -458,4 +458,37 @@ for (var word in words) {
 print counts["tea"];
 print counts["milk"];`,
   },
+  {
+    chapter: 'Star Wars', name: 'There is no try', icon: 'braces', checkOnly: true,
+    guide: 'Yoda had a point. Press Check, then replace try with begin and check again. These lessons compile your code without running it.',
+    source: `try {
+  print "Lift the X-wing";
+} rescue KeyError {
+  retry(1);
+}`,
+  },
+  {
+    name: 'A bad feeling', icon: 'repeat', checkOnly: true,
+    guide: 'Press Check to see three warnings. Fix the typo, use retry(1) for one more attempt, and add IndexError after the last rescue.',
+    source: `var pilotName = "Han";
+
+fun launch() {
+  begin {
+    print pilotNme;
+  } rescue KeyError {
+    retry;
+  } rescue {
+    return false;
+  }
+}`,
+  },
+  {
+    name: 'May the Force', icon: 'shield-check', checkOnly: true,
+    guide: 'Press Check for a clean send-off. The compiler never runs the countdown. Misspell pilotName on the last line to see what changes.',
+    source: `var pilotName = "Luke";
+for (var i = 3; i > 0; i = i - 1) {
+  print i;
+}
+print "Ready, " + pilotName + "?";`,
+  },
 ];

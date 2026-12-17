@@ -44,7 +44,14 @@ func main() {
 		select {}
 	}
 	vm := VM{sourcePath: "main.zac", excerpts: true, Contracts: true}
-	switch vm.Interpret(js.Global().Get("source").String()) {
+	source := js.Global().Get("source").String()
+	if js.Global().Get("checkOnly").Truthy() {
+		if !vm.checkSource(source, &globalLint{declarations: make(map[string]struct{})}) {
+			os.Exit(65)
+		}
+		return
+	}
+	switch vm.Interpret(source) {
 	case InterpretCompileError:
 		os.Exit(65)
 	case InterpretRuntimeError:

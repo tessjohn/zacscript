@@ -117,6 +117,32 @@ Zacscript already [runs examples in comments](docs/adr/0012-add-tests-in-comment
 
 Next on my wish list is an idea from Rust's `Option`. I can already write [`str?`](docs/language-specification.md#types) to say a string might be `nil`. I'd like the compiler to insist I check, then remember that I did. That last bit is TypeScript-style narrowing. Both checks are still proposals.
 
+## 5. Why should a programming language be boring?
+
+Yoda said, “Do. Or do not. There is no try.” I took him a little too literally.
+
+Type `try {` where Zacscript expects `begin {` and the compiler points to the mistake, tells you how to fix it, then admits a small inconsistency:
+
+```text
+There is no 'try'. Only 'begin'.
+
+And, somewhat ironically, 'retry'.
+```
+
+Run `zacscript -check -lint main.zac` and the compiler reads your code without running it. If it finds three things to worry about, it explains all three first. Then it says:
+
+```text
+3 warnings.
+
+I have a bad feeling about this.
+```
+
+Fix all three and check again.
+
+> May the Force be with you.
+
+Open **Star Wars** in the [Zacscript Playground](https://tessjohn.github.io/zacscript/) and press **Check** in each lesson. Try changing the code. The compiler writes the punchlines.
+
 ## Get started
 
 With Go 1.27 or newer, save this as `greet.zac` in the repository root. The `///` line is both an example for the next reader and a test they can run.

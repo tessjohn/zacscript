@@ -46,7 +46,7 @@ type VM struct {
 	stringBytes    uint64 // Estimated managed object and payload bytes, not Go heap usage.
 	nextGC         uint64
 	stressGC       bool
-	lintDelegates  bool
+	lint           *globalLint
 	// For -test: run only top-level fun, class, exception and const declarations.
 	declarationsOnly bool
 	dispatchDepth    int
@@ -177,7 +177,7 @@ func (vm *VM) Interpret(source string) InterpretResult {
 }
 
 func (vm *VM) interpretSource(source string, lint *globalLint) InterpretResult {
-	vm.lintDelegates = lint != nil
+	vm.lint = lint
 	// The previous execution is no longer active, including after an error.
 	vm.Chunk = nil
 	vm.truncateStack(0)
@@ -418,11 +418,12 @@ func (vm *VM) run() InterpretResult {
 			}
 			class := vm.Stack[vm.StackTop-1].asClass()
 			class.resolutions = make(map[string]methodResolution)
-			if vm.lintDelegates && len(class.delegates) > 0 {
+			if vm.lint != nil && len(class.delegates) > 0 {
 				for _, name := range class.methodNames() {
 					if r := class.resolve(name); len(r.paths) > 1 {
 						line, _ := vm.Chunk.GetLine(vm.IP - 1)
 						fmt.Fprintf(os.Stderr, "[line %d] Warning: %s\n", line, class.ambiguity(name, r.paths))
+						vm.lint.emitted++
 					}
 				}
 			}

@@ -60,6 +60,23 @@ test('each explanation needs consent and uses just the chosen text and guide', a
   await expect(page.locator('#status')).toHaveText('Ready');
 });
 
+test('try hint comes from the compiler before optional Explain', async ({ page }) => {
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('fun demo() { try { print "private"; } rescue (err) { print err; } }');
+  await expect(page.locator('.cm-lintRange-error')).toHaveText('try');
+  await page.click('#explain');
+  const excerpt = await page.locator('#excerpt').textContent();
+  expect(excerpt).toContain("There is no 'try'. Only 'begin'.");
+  expect(excerpt).toContain("And, somewhat ironically, 'retry'.\nAt: try");
+  expect(excerpt).not.toContain('private');
+  expect(await page.evaluate(() => calls)).toEqual([]);
+  await page.click('#allow');
+  await expect(page.locator('#dismiss')).toHaveText('Close');
+  expect(await page.evaluate(() => calls)).toEqual([
+    'access', expect.stringContaining('rescue'), `Compiler error at 1:14:\n${excerpt}`, 'destroyed',
+  ]);
+});
+
 for (const phase of ['availability', 'create', 'prompt']) {
   test(`cancelling during ${phase} discards late results`, async ({ page }) => {
     await page.evaluate(phase => {

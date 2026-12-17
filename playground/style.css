@@ -80,6 +80,7 @@ kbd { font: 12px Jet, monospace; opacity: .75; margin-left: 4px; }
 .console button:hover { background: #41434d; }
 .console button svg, footer svg { width: 16px; }
 pre { margin: 0; padding: 16px 20px; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; }
+.diagnostics pre { font-size: 14px; line-height: 1.45; }
 #status { padding: 13px 20px; border-top: 1px solid #42444d; font-size: 14px; color: #ffdf7b; }
 #status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
 #status.success { color: #85e7af; }
@@ -137,6 +138,7 @@ dialog .steps { justify-content: flex-end; margin-top: 20px; }
   .bar { padding: 0 10px; height: 52px; gap: 0; }
   .editor { height: 380px; }
   .console { height: 245px; }
+  .diagnostics { height: auto; min-height: 245px; max-height: 520px; }
   #code .cm-scroller, pre { font-size: 13px; line-height: 1.6; }
   #code .cm-lineNumbers .cm-gutterElement { padding: 0 6px; }
   #run, #stop { margin-left: 4px; padding: 6px 10px; }

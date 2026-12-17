@@ -96,28 +96,31 @@ func runFile(vm *VM, path string, lintEnabled, check, emitGo bool) {
 	if lintEnabled {
 		lint = &globalLint{declarations: make(map[string]struct{})}
 	}
-	if check || emitGo {
-		var chunk Chunk
-		if !compile(string(source), &chunk, vm, lint) {
+	if check {
+		if !vm.checkSource(string(source), lint) {
 			os.Exit(65)
-		}
-		if emitGo {
-			program, err := emitGoSource(&chunk)
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "%s: -emit-go: %v\n", path, err)
-				os.Exit(65)
-			}
-			if _, err := os.Stdout.Write(program); err != nil {
-				fmt.Fprintln(os.Stderr, err)
-				os.Exit(74)
-			}
-		}
-		if lint != nil {
-			lint.warn(os.Stderr, vm, chunk.source)
 		}
 		return
 	}
-	switch vm.interpretSource(string(source), lint) {
+	if emitGo {
+		var chunk Chunk
+		if !compile(string(source), &chunk, vm, nil) {
+			os.Exit(65)
+		}
+		program, err := emitGoSource(&chunk)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "%s: -emit-go: %v\n", path, err)
+			os.Exit(65)
+		}
+		if _, err := os.Stdout.Write(program); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(74)
+		}
+		return
+	}
+	result := vm.interpretSource(string(source), lint)
+	lint.flushSummary(os.Stderr)
+	switch result {
 	case InterpretCompileError:
 		os.Exit(65)
 	case InterpretRuntimeError:

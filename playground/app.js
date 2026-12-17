@@ -71,7 +71,9 @@ async function run() {
   if (source === null) {
     return finish('Source exceeds 64 KiB.', 'error');
   }
-  status.textContent = module ? 'Running…' : 'Loading interpreter…';
+  const checkOnly = !!selected.checkOnly;
+  const action = checkOnly ? 'Checking…' : 'Running…';
+  status.textContent = module ? action : 'Loading interpreter…';
   status.className = '';
   $('#run').hidden = true;
   $('#stop').hidden = false;
@@ -86,13 +88,13 @@ async function run() {
       if (worker !== current) return;
       if (data.text) output.append(data.text);
       else if (data.error) finish(data.error, 'error');
-      else if (data.code === 0) finish('Finished successfully', 'success');
+      else if (data.code === 0) finish(checkOnly ? 'Check complete' : 'Finished successfully', 'success');
       else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
     };
     module ??= await loadModule();
     if (worker !== current) return;
-    status.textContent = 'Running…';
-    current.postMessage({ module, source });
+    status.textContent = action;
+    current.postMessage({ module, source, checkOnly });
     deadline = setTimeout(() => {
       if (worker === current) finish('Timed out after 5 seconds.', 'error');
     }, 5000);
@@ -110,6 +112,8 @@ function select(example) {
   $('#progress').textContent = `Lesson ${index + 1} of ${examples.length}`;
   $('#lesson').textContent = example.name;
   $('#hint').textContent = example.guide;
+  $('#run span').textContent = example.checkOnly ? 'Check' : 'Run';
+  $('.console').classList.toggle('diagnostics', !!example.checkOnly);
   $('#previous').disabled = index === 0;
   $('#next').disabled = index === examples.length - 1;
   const choices = $('#choices');

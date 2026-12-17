@@ -191,7 +191,7 @@ func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, 
 	switch p.current.Type {
 	case TokenPrint, TokenVar, TokenConst, TokenAssert, TokenFun, TokenReturn, TokenClass, TokenLeftBrace, TokenIf, TokenSwitch, TokenWhile, TokenFor, TokenNext, TokenBreak, TokenBegin, TokenRetry, TokenException, TokenRaise, TokenIgnore, TokenUse:
 	default:
-		if p.startsDefer() {
+		if p.startsDefer() || p.startsTryBlock() {
 			break
 		}
 		p.statementStart = p.current
@@ -996,6 +996,15 @@ func (p *parser) synchronize() {
 }
 
 func (p *parser) statement() {
+	if p.startsTryBlock() {
+		p.advance()
+		p.hadError = true
+		p.reportError(p.previous, "Use 'begin' to start a rescue block.", p.previous,
+			"\nThere is no 'try'. Only 'begin'.\n\nAnd, somewhat ironically, 'retry'.")
+		// Parse the rest as a protected block so its rescue isn't a second error.
+		p.beginStatement()
+		return
+	}
 	if p.startsDefer() {
 		p.advance()
 		p.deferStatement()
@@ -1405,10 +1414,13 @@ func (p *parser) errorAt(token Token, message string) {
 	}
 	p.panicMode = true
 	p.hadError = true
-	hint := p.keywordHint(token)
+	p.reportError(token, message, p.statementStart, p.keywordHint(token))
+}
+
+func (p *parser) reportError(token Token, message string, hintAt Token, hint string) {
 	if p.report != nil {
 		if hint != "" {
-			p.report(p.statementStart.sourceSpan, message+" "+hint)
+			p.report(hintAt.sourceSpan, message+" "+strings.TrimSpace(hint))
 			return
 		}
 		p.report(token.sourceSpan, message)

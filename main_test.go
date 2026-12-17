@@ -214,6 +214,7 @@ func TestDelegationCLI(t *testing.T) {
 	// A conflict is advisory until a call reaches it, and lint stays opt-in.
 	source := `class Engine { start() {} }
 class Car { delegate engine: Engine; delegate motor: Engine; init(e,m) { this.engine=e; this.motor=m; } }
+fun unused() { print missing; print missing; }
 print "declared";`
 	if err := os.WriteFile(script, []byte(source), 0600); err != nil {
 		t.Fatal(err)
@@ -227,7 +228,13 @@ print "declared";`
 		var out, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &stderr
 		err := cmd.Run()
-		if err != nil || out.String() != "declared\n" || (lint && !strings.Contains(stderr.String(), "Warning: Car delegates start to both engine and motor.")) || (!lint && stderr.Len() != 0) {
+		want := ""
+		if lint {
+			want = "[line 3] Warning: Undefined global 'missing'.\n" +
+				"[line 2] Warning: Car delegates start to both engine and motor. Define start in Car, or call engine.start() or motor.start() directly.\n\n" +
+				"2 warnings.\n\nI have a bad feeling about this.\n"
+		}
+		if err != nil || out.String() != "declared\n" || stderr.String() != want {
 			t.Fatalf("lint=%v: err=%v stdout=%q stderr=%q", lint, err, out.String(), stderr.String())
 		}
 	}
@@ -648,7 +655,7 @@ xs[-1];
 		{"hash is not a comment", nil, "print 1; # note\n", 0, "> > \n", "[line 1] Error: Unexpected '#'. Use // for comments.\n"},
 		{"lexical errors fail scripts", []string{broken}, "", 65, "", "[line 1] Error: Unexpected character.\n"},
 		{"recover at semicolon and print keyword", []string{recovery}, "", 65, "", "[line 1] Error at ';': Expect expression.\n[line 3] Error at 'print': Expect ';' after value.\n[line 3] Error at ';': Expect expression.\n"},
-		{"lint suggests a declared global and still executes", []string{"-lint", typo}, "", 70, "", "[line 2] Warning: Undefined global 'oops'. Did you mean 'ooops'?\nNameError: Undefined variable 'oops'.\n  --> " + typo + ":2:7\n"},
+		{"lint suggests a declared global and still executes", []string{"-lint", typo}, "", 70, "", "[line 2] Warning: Undefined global 'oops'. Did you mean 'ooops'?\n\n1 warning.\n\nI have a bad feeling about this.\nNameError: Undefined variable 'oops'.\n  --> " + typo + ":2:7\n"},
 		{"runtime hint without lint", []string{typo}, "", 70, "", "NameError: Undefined variable 'oops'.\n  --> " + typo + ":2:7\nDid you mean 'ooops'?\n"},
 		{"REPL suggests prior binding without lint warning", []string{"-lint"}, "var ooops;\nprint oops;\n", 0, "> > > \n", "NameError: Undefined variable 'oops'.\n  --> <repl:2>:1:7\nDid you mean 'ooops'?\n"},
 		{"globals persist and can be redeclared", nil, "var greeting = \"Yess\";\ngreeting = greeting + \"f\";\nprint greeting;\nvar greeting; print greeting;\n", 0, "> > > Yessf\n> nil\n> \n", ""},

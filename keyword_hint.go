@@ -1,5 +1,14 @@
 package main
 
+// Only the block form is invalid. Calls and bindings named try are legal.
+func (p *parser) startsTryBlock() bool {
+	if p.current.Type != TokenIdentifier || p.current.Lexeme != "try" {
+		return false
+	}
+	look := p.scanner
+	return look.ScanToken().Type == TokenLeftBrace
+}
+
 // A keyword typo is still a legal identifier. Only consider it after an
 // expression statement fails, and only in a compatible statement shape.
 func (p *parser) keywordHint(at Token) string {

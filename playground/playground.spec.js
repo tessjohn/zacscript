@@ -30,7 +30,7 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Linear search': '1\n-1', 'Reverse a list': '[5, 4, 3, 2, 1]', 'Word counts': '2\n1',
   };
   const choices = page.locator('#choices button');
-  await expect(choices).toHaveCount(Object.keys(answers).length);
+  await expect(choices).toHaveCount(Object.keys(answers).length + 3);
   for (const [name, answer] of Object.entries(answers)) {
     await expect(page.locator('#lesson')).toHaveText(name);
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
@@ -39,7 +39,31 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     expect(await page.locator('#output').textContent()).toBe(answer + '\n');
     if (await page.isEnabled('#next')) await page.click('#next');
   }
+  await expect(page.locator('#chapter')).toHaveValue('Star Wars');
+});
+
+test('Star Wars checks the current draft without executing it', async ({ page }) => {
+  await page.selectOption('#chapter', 'Star Wars');
+  const output = page.locator('#output');
+  const check = page.getByRole('button', { name: /^Check/ });
+  await check.click();
+  await expect(page.locator('#status')).toHaveText('Compile error');
+  await expect(output).toContainText("There is no 'try'. Only 'begin'.");
+  await page.click('#next');
+  await check.click();
+  await expect(output).toContainText("Did you mean 'pilotName'?");
+  expect(await output.textContent()).toContain('3 warnings.\n\nI have a bad feeling about this.');
+  const fixed = (await page.getByRole('textbox').innerText()).replace('pilotNme', 'pilotName')
+    .replace('retry;', 'retry(1);').replace('rescue {', 'rescue IndexError {');
+  await run(page, fixed);
+  await expect(output).toHaveText('May the Force be with you.');
+  await page.click('#next');
   await expect(page.locator('#next')).toBeDisabled();
+  await check.click();
+  await expect(page.locator('#status')).toHaveText('Check complete');
+  await expect(output).toHaveText('May the Force be with you.');
+  await page.selectOption('#chapter', 'Getting started');
+  await expect(page.locator('#run')).toContainText('Run');
 });
 
 async function run(page, source) {

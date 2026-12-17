@@ -34,6 +34,21 @@ func TestExceptionsCLI(t *testing.T) {
 		return out.String(), stderr.String()
 	}
 
+	t.Run("try block points at the keyword and recovers at rescue", func(t *testing.T) {
+		out, stderr := run(t, "try {\n  print 42;\n} rescue (err) { print err; }", 65, "-debug")
+		want := "[line 1] Error at 'try': Use 'begin' to start a rescue block.\n  --> " + script + ":1:1\n" +
+			"  1 | try {\n    | ^^^\n\nThere is no 'try'. Only 'begin'.\n\nAnd, somewhat ironically, 'retry'.\n"
+		if out != "" || stderr != want {
+			t.Fatalf("stdout=%q stderr=%q", out, stderr)
+		}
+	})
+	t.Run("try remains an identifier", func(t *testing.T) {
+		out, stderr := run(t, `var try = 42; class Box { try() { return try; } } print Box().try();`, 0)
+		if out != "42\n" || stderr != "" {
+			t.Fatalf("stdout=%q stderr=%q", out, stderr)
+		}
+	})
+
 	const car = `class Engine { start() {} stop() {} }
 	class Car { delegate engine: Engine (start); init() { this.engine = Engine(); } }
 	var car = Car(); `
@@ -302,6 +317,14 @@ raise Offline("must not run");
 			}
 		})
 	}
+	t.Run("clean check signs off without executing", func(t *testing.T) {
+		for _, flags := range [][]string{{"-check"}, {"-check", "-lint"}} {
+			out, stderr := run(t, `print 42;`, 0, flags...)
+			if out != "" || stderr != "May the Force be with you.\n" {
+				t.Fatalf("flags=%v stdout=%q stderr=%q", flags, out, stderr)
+			}
+		}
+	})
 	t.Run("check and lint are independent", func(t *testing.T) {
 		const source = `fun fallback() { begin { return 1; } rescue { return 0; } }
 fun worker() { begin { return 2; } rescue KeyError { retry; } }
@@ -315,7 +338,14 @@ print fallback()+worker()+bounded()+named()+log();`
 			lint   bool
 		}{{nil, "15\n", false}, {[]string{"-lint"}, "15\n", true}, {[]string{"-check"}, "", false}, {[]string{"-check", "-lint"}, "", true}} {
 			out, stderr := run(t, source, 0, tc.flags...)
-			if out != tc.output || (!tc.lint && stderr != "") || (tc.lint && (strings.Count(stderr, "Warning:") != 2 || !strings.Contains(stderr, "[line 1] Warning: EH002") || !strings.Contains(stderr, "[line 2] Warning: EH003"))) {
+			want := ""
+			if tc.lint {
+				want = "[line 1] Warning: EH002: Catch-all returns a literal fallback. Name the exception you can handle.\n" +
+					"[line 2] Warning: EH003: Unconditional retry has no limit. Consider a bounded retry.\n\n2 warnings.\n\nI have a bad feeling about this.\n"
+			} else if tc.output == "" {
+				want = "May the Force be with you.\n"
+			}
+			if out != tc.output || stderr != want {
 				t.Errorf("flags=%v stdout=%q stderr=%q", tc.flags, out, stderr)
 			}
 			if got, err := os.ReadFile(script); err != nil || string(got) != source {
