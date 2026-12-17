@@ -4,6 +4,16 @@ The current interpreter supports user-defined functions, [closures](docs/adr/002
 
 The [language guide](docs/language-specification.md) explains the current rules through small Zacscript examples and expected output. It also covers deliberate differences from Lox and unsupported features. Precise limits and test references appear at the end; rule identifiers support future test mapping, not a claim of complete coverage.
 
+## Try Zacscript in your browser
+
+Open the [Zacscript Playground](https://tessjohn.github.io/zacscript/) to explore guided lessons and run code locally with WebAssembly. Try typing `var total = ;`. The compiler underlines the semicolon before you press **Run**. Add a value, as in `var total = 42;`, and the underline disappears.
+
+For an optional explanation, select code or choose a compiler error under **Explain**. On supported desktops with Chrome 148 or later, **Allow once & explain** lets Chrome check for Gemini Nano and use the previewed text with Zacscript guide notes on your device. Chrome may download several GB. You can cancel at any time.
+
+![The Explain dialog previews the compiler error “Expect expression.” at the semicolon and offers Cancel or Allow once & explain.](docs/playground-explain.png)
+
+Explanations can be wrong. The compiler remains authoritative, and Explain never edits or runs your code. The editor, compiler and Run work without AI. See [playground security and privacy](docs/playground-security.md#explain-asks-before-every-request) for details.
+
 ## Optional function contracts
 
 Use `require` to check a caller's promise and `ensure` to check the result or a change in state. Contracts run with `-debug`, `-contracts` or `-test`. Normal runs omit them. An explicit `-contracts=false` overrides the defaults without disabling `assert` or runtime safety checks.
