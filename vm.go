@@ -40,6 +40,7 @@ type VM struct {
 	families       map[string][]int // Rescue filters available to later REPL compilations.
 	handlers       []errorHandler
 	frames         []callFrame
+	deferred       []deferredCall
 	fieldHints     [64]uint8 // Last inline slot at a property read, indexed by bytecode offset.
 	compiling      *Chunk
 	stringBytes    uint64 // Estimated managed object and payload bytes, not Go heap usage.
@@ -61,7 +62,7 @@ type errorHandler struct {
 	frames   int
 	managed  bool
 	rescuing bool // The hidden original exception lives at stackTop.
-	resuming bool // release is running with the original failure saved at stackTop.
+	resuming bool // Cleanup is running with the original failure saved at stackTop.
 }
 
 // VM.Chunk and VM.IP cache the active frame's instruction stream. A caller's
@@ -73,6 +74,7 @@ type callFrame struct {
 	base              int
 	floor             int // First slot above the callee and parameters.
 	handlerBase       int
+	deferSite         int // IP after registration while executing a deferred call.
 	constantsInterned bool
 }
 
@@ -221,6 +223,8 @@ func (vm *VM) interpretChunk(chunk *Chunk, constantsInterned bool) InterpretResu
 	vm.frames = append(vm.frames[:0], callFrame{chunk: chunk, constantsInterned: constantsInterned})
 	defer func() {
 		vm.Stack = vm.Stack[:vm.StackTop]
+		clear(vm.deferred)
+		vm.deferred = vm.deferred[:0]
 		clear(vm.frames)
 		vm.frames = vm.frames[:0]
 	}()
@@ -498,13 +502,22 @@ func (vm *VM) run() InterpretResult {
 			} else {
 				errorMessage = vm.invoke(name, count, slot)
 			}
-		case OpCall:
+		case OpCall, OpDefer:
 			count, ok := vm.Chunk.readOperand(vm.IP, 1)
 			if !ok || available < count+1 {
 				return InterpretRuntimeError
 			}
 			vm.IP++
 			slot := vm.StackTop - count - 1
+			if instruction == OpDefer {
+				if frame.function == nil {
+					return InterpretRuntimeError
+				}
+				values := append([]Value(nil), vm.Stack[slot:vm.StackTop]...)
+				vm.deferred = append(vm.deferred, deferredCall{owner: len(vm.frames), site: vm.IP, values: values})
+				vm.truncateStack(slot)
+				continue
+			}
 			// Direct functions cannot recurse through forwarding dispatch.
 			if fn := vm.Stack[slot].asFunction(); fn != nil {
 				errorMessage = vm.callFunction(fn, count, slot)
@@ -988,12 +1001,20 @@ func (vm *VM) run() InterpretResult {
 				return InterpretOK
 			}
 			fallthrough
-		case OpFinishReturn:
+		case OpFinishReturn, OpRunDefers:
 			if frame.function == nil || available < 1 {
 				return InterpretRuntimeError
 			}
-			vm.replaceOperands(frame.base, vm.Stack[vm.StackTop-1])
 			vm.handlers = vm.handlers[:frame.handlerBase]
+			if i := vm.pendingDefer(len(vm.frames) - 1); i >= 0 {
+				vm.IP-- // Resume the exit after this call, with the result still rooted.
+				errorMessage = vm.callDeferred(i)
+				break
+			}
+			if instruction == OpRunDefers {
+				continue
+			}
+			vm.replaceOperands(frame.base, vm.Stack[vm.StackTop-1])
 			vm.frames[len(vm.frames)-1] = callFrame{}
 			vm.frames = vm.frames[:len(vm.frames)-1]
 			caller := &vm.frames[len(vm.frames)-1]
@@ -1004,6 +1025,9 @@ func (vm *VM) run() InterpretResult {
 				if !vm.propagate(vm.pop().asInstance()) {
 					return InterpretRuntimeError
 				}
+			} else if caller.deferSite != 0 {
+				caller.deferSite = 0
+				vm.drop()
 			}
 			continue
 		case OpPrint, OpPop:

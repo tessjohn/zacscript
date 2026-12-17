@@ -186,6 +186,14 @@ go run . -test testdata/exceptions.zac         # run its assertions
 
 `use VerboseLogging(settings) as active { ... }` turns on detailed logging for one block. Zacscript calls `acquire()` on entry and `release(error)` on exit, even on an early return or an exception. `use` is now a reserved word. Run `go run . -test testdata/use.zac` or read the [managed scope example](docs/language-specification.md#managed-scopes-with-use).
 
+## It's not procrastination. It's `defer`.
+
+> If someone else can do it, delegate it.\
+> If it can wait, defer it.\
+> Either way, make sure it gets done.
+
+When I write `push(path, name);`, I already know I owe the caller a `pop`. I can write `defer pop(path);` right there. Zacscript runs it when the function exits, even on an early return or exception. Try `go run . -test testdata/defer.zac` or see [when to choose `use` or `defer`](docs/adr/0028-defer-calls-until-function-exit.md#who-owns-cleanup-and-who-checks-it).
+
 ## Testing the current language
 
 Use Go 1.27 or newer and run these commands from the repository root:

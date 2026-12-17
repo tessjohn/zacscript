@@ -125,6 +125,9 @@ func (vm *VM) captureTrace() []traceEntry {
 		if i == len(vm.frames)-1 {
 			ip = vm.IP
 		}
+		if frame.deferSite != 0 {
+			ip = frame.deferSite
+		}
 		entry := frame.chunk.traceSite(ip - 1)
 		if frame.function != nil && frame.function.name != nil {
 			entry.function = frame.function.name.text
@@ -188,10 +191,24 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 	if vm.hadViolation && !err.failure.fatal && (err.failure.cause != nil || len(err.failure.cleanup) != 0) {
 		err.failure.fatal = err.anyFailure(func(e *ObjInstance) bool { return e.failure.fatal })
 	}
-	for i := len(vm.handlers) - 1; i >= 0; i-- {
-		h := vm.handlers[i]
+	for i := len(vm.handlers) - 1; ; i-- {
+		// A handler can skip several frames. Drain only the ones we leave,
+		// including when no handler exists. Revisit this boundary after each call.
+		var h errorHandler
+		if i >= 0 {
+			h = vm.handlers[i]
+		}
+		pending := vm.pendingDefer(h.frames)
+		if pending >= 0 {
+			depth := vm.deferred[pending].owner
+			h = errorHandler{managed: true, frames: depth, stackTop: vm.frames[depth-1].floor}
+			i++
+			vm.handlers = append(vm.handlers[:i], h)
+		} else if i < 0 {
+			break
+		}
 		if h.resuming {
-			// A second failure escaped release. Keep the original identity and trace.
+			// A second failure escaped cleanup. Keep the original identity and trace.
 			original := vm.Stack[h.stackTop].asInstance()
 			if original != err {
 				original.failure.cleanup = append(original.failure.cleanup, err)
@@ -204,8 +221,8 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 			if h.stackTop > vm.StackTop {
 				return false
 			}
-			// Suspend propagation while an ordinary method frame runs release.
-			// Keep a separate stack root in case release reassigns its argument.
+			// Suspend propagation while cleanup runs. The saved failure remains
+			// rooted even if release reassigns its argument.
 			vm.handlers = vm.handlers[:i+1]
 			vm.handlers[i].resuming = true
 			if len(vm.frames) > h.frames {
@@ -217,12 +234,21 @@ func (vm *VM) propagate(err *ObjInstance) bool {
 			vm.truncateStack(h.stackTop)
 			reason := Value{kind: instanceKind, ref: err}
 			vm.push(reason)
-			if message := vm.callRelease(h, reason); message != "" {
+			var message string
+			if pending >= 0 {
+				message = vm.callDeferred(pending)
+			} else {
+				message = vm.callRelease(h, reason)
+			}
+			if len(vm.frames) > h.frames {
+				return true // The callee resumes propagation on exit.
+			}
+			vm.handlers = vm.handlers[:i]
+			if message != "" {
 				secondary := &ObjInstance{class: ClassValue(StringValue(vm.failureKind).asString()).asClass(), failure: &exceptionInfo{message: message, trace: vm.captureTrace()}}
 				err.failure.cleanup = append(err.failure.cleanup, secondary)
-				continue
 			}
-			return true
+			continue
 		}
 		if err.failure.fatal {
 			continue

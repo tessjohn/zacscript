@@ -1,0 +1,17 @@
+// The path belongs to the caller. Borrow it for one more name.
+/// var path: [str] = []; assert formatPath(path, "home") == "home"; assert len(path) == 0;
+/// var path = ["home", "zac"]; assert formatPath(path, "docs") == "home/zac/docs"; assert path == ["home", "zac"];
+fun formatPath(path: [str], name: str): str {
+    ensure len(path) == old(len(path));
+    push(path, name);
+    defer pop(path);
+
+    if (len(path) == 1) return name;
+    var text = path[0];
+    for (var i = 1; i < len(path); i += 1) text += "/" + path[i];
+    return text;
+}
+
+var path = ["home", "zac"];
+print formatPath(path, "docs");
+print path;

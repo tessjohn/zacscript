@@ -44,3 +44,32 @@ ensures got.kind == typeNil ==> v == (want.nilable ? verdictYes : verdictNo)
 ensures got.kind != typeUnknown && got.kind != typeNil && got.kind != want.kind ==> v == verdictNo
 ensures got.kind == want.kind ==> v == (got.nilable && !want.nilable ? verdictMaybe : verdictYes)
 """)
+
+function(Path("defer.go").read_text(), "func nextDeferred(count, owner, keep int) int", "i", """
+requires count >= 0 && owner >= 0 && keep >= 0
+ensures (i == -1) == (count == 0 || owner <= keep)
+ensures i != -1 ==> 0 <= i && i < count && i + 1 == count
+decreases
+""")
+
+# Model popping a single frame's registrations before dispatch. The result
+# of a call cannot change which of the original indices comes next.
+print("""
+requires 0 <= n && n <= 9223372036854775807 && owner > keep && keep >= 0
+ensures attempted == n
+decreases
+func drainFrame(n, owner, keep int) (attempted int) {
+    remaining := n
+    attempted = 0
+    invariant 0 <= remaining && remaining <= n
+    invariant attempted == n - remaining
+    decreases remaining
+    for remaining > 0 {
+        i := nextDeferred(remaining, owner, keep)
+        assert i == n - attempted - 1
+        remaining = i
+        attempted++
+    }
+    return attempted
+}
+""")

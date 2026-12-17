@@ -79,6 +79,8 @@ const OpSlice byte = 70
 const OpSliceFrom byte = 71
 const OpClosure byte = 72
 const OpGetCapture byte = 73
+const OpDefer byte = 74
+const OpRunDefers byte = 75
 
 const maxLongOperand = 0xFFFFFF
 

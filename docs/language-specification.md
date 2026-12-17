@@ -19,6 +19,7 @@ Start with the examples. Read the precise details and testing notes at the end w
 | [Classes and objects](#classes-and-objects) | Classes, instances, initializers, methods and fields |
 | [Collections](#collections) | Lists, HashMaps, keys, membership and deletion |
 | [Managed scopes](#managed-scopes-with-use) | Automatic cleanup with `use`, `acquire()` and `release(error)` |
+| [Deferred calls](#deferred-calls-with-defer) | Register a call now and run it at function exit |
 | [Error handling](#error-handling) | Compile/runtime errors, `begin`, `rescue`, `retry` and `assert` |
 | [Function contracts](#function-contracts) | Optional `require` and `ensure` checks, `old` and `result` |
 | [Tests](#tests) | Tests in `///` comments and running them with `-test` |
@@ -893,6 +894,26 @@ The compiler rejects known non-instance managers. At runtime, missing methods or
 
 `use` manages cleanup, not ownership. It cannot prevent a caller from keeping a reference or calling the methods directly. Run `go run . -test testdata/use.zac` for [examples](../testdata/use.zac) or see [ADR 0017](adr/0017-managed-scopes-with-use.md).
 
+## Deferred calls with `defer`
+
+```javascript
+fun temporaryDepth(path: [str], name: str): num {
+    ensure len(path) == old(len(path));
+    push(path, name);
+    defer pop(path);
+    return len(path);
+}
+var path = ["home"];
+assert temporaryDepth(path, "docs") == 2;
+assert path == ["home"];
+```
+
+Write `defer` followed by a call and a semicolon inside a function or method. `defer(x)` remains an ordinary call to a function named `defer`. The callable and arguments evaluate once at registration. If evaluation fails, nothing is registered. Objects remain shared. A [saved forwarder](#replace-parts-without-invalidating-saved-forwarders) follows the receiver's current delegate at invocation.
+
+Each function invocation runs its calls newest first on return, fallthrough or an escaping exception. A return saves its value before cleanup. Active `use` blocks release first, then deferred calls run, then enabled `ensure` clauses check a successful return. A local rescue or retry does not end the function. In a loop or retry, registrations accumulate. Use `use` for cleanup on each attempt.
+
+Deferred return values are ignored. A failure cancels a pending return. Older calls still run. The first escaping error stays primary and later cleanup errors appear in `err.cleanupFailures`. A contract violation remains fatal. See [ADR 0028](adr/0028-defer-calls-until-function-exit.md) for the comparison and verification limits.
+
 ## Error handling
 
 ### Compile errors prevent a program from starting
@@ -1162,7 +1183,7 @@ Unlike Lox, Zacscript restricts captures to effectively final bindings and does 
 - Map literals, list slicing, in-place sorting or modules/imports.
 - Custom bracket-access behavior for user-defined classes.
 - Static methods, custom equality/hash behavior, general operator overloading or user-defined printing hooks.
-- Automatic resource cleanup with `defer` or `finally`.
+- A general `finally` clause. Use `use` for a managed block or `defer` for a function.
 - Automatic conversions between strings, numbers and other types.
 
 Forwarding is implemented; compile-time verification of calls on known receiver classes remains proposed. Earlier `begin`/`catch`/`throw` ideas are proposals; the working syntax is `begin`/`rescue`.

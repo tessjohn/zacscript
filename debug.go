@@ -98,6 +98,10 @@ func DisassembleInstruction(chunk *Chunk, offset int) int {
 		return localInstruction("OP_INVOKE_INDEX", chunk, offset, 1)
 	case OpCall:
 		return localInstruction("OP_CALL", chunk, offset, 1)
+	case OpDefer:
+		return localInstruction("OP_DEFER", chunk, offset, 1)
+	case OpRunDefers:
+		fmt.Println("OP_RUN_DEFERS")
 	case OpGetProperty:
 		return constantInstruction("OP_GET_PROPERTY", chunk, offset, 1)
 	case OpGetPropertyLong:

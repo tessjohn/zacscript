@@ -125,6 +125,11 @@ func (vm *VM) visitRoots(visit func(Value)) {
 			}
 		}
 	}
+	for _, call := range vm.deferred {
+		for _, value := range call.values {
+			visitRoot(value)
+		}
+	}
 	for _, frame := range vm.frames {
 		if frame.function != nil {
 			visitRoot(Value{kind: functionKind, ref: frame.function})

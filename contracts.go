@@ -168,6 +168,7 @@ func (p *parser) finishContracts() {
 	for _, operand := range c.returns {
 		p.patchJump(operand, p.previous)
 	}
+	p.chunk.Write(OpRunDefers, p.previous.Line)
 	// Leave the original value on top, independent of how many body locals
 	// were live at the return. The checks read its copy in the result slot.
 	p.chunk.writeLongInstruction(OpSetLocalLong, p.function.arity+1, p.previous.Line)

@@ -261,7 +261,7 @@ Print one diagnostic with the original stack and cause chain only if the excepti
 
 [ADR 0017](0017-managed-scopes-with-use.md) introduced `use` so the resource author defines cleanup once. The earlier `defer` alternative below would require each caller to register cleanup explicitly.
 
-`defer file.close();` means **remember to close the file when this function ends**. Leave it open for `readOrders`. Close it once before the caller receives either the orders or an error. If opening the file itself fails, we never reach the cleanup instruction. This syntax is not implemented yet.
+`defer file.close();` means **remember to close the file when this function ends**. Leave it open for `readOrders`. Close it once before the caller receives either the orders or an error. If opening the file itself fails, we never reach the cleanup instruction. [ADR 0028](0028-defer-calls-until-function-exit.md) implements this syntax alongside `use`.
 
 ```text
 fun importOrders(path) {

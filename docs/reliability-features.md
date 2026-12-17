@@ -15,7 +15,7 @@ Consider a checkout that charges a card, sends a receipt and closes a connection
 | Cap retries | `retry(2)` | Counter | Loop or library | Loop or library | Loop or crate |
 | Select failures | Exact classes and closed families | Class hierarchy | Class hierarchy or tuple | `errors.Is` / `As` | Match variants |
 | Ignore a named failure | Explicit `ignore;` | Empty handler possible | `pass` | Discard or check | Explicit discard or match |
-| Release resources | `use` | Block or `ensure` | `with` or `finally` | `defer` | `Drop` |
+| Release resources | `use` per block, `defer` per function | Block or `ensure` | `with` or `finally` | `defer` | `Drop` |
 | Keep both failures | Primary plus `cleanupFailures` | Cleanup may replace original with cause | Cleanup may replace original with context | Combine with `errors.Join` | Return cleanup errors explicitly; `Drop` cannot return a `Result` |
 
 Ruby’s `ensure` runs cleanup. Zacscript’s `ensure` checks a promise after a successful return and cleanup. Rust’s type system can prevent some invalid inputs before execution, while Zacscript’s behavioral checks run when enabled. Libraries can provide similar behavior in the other languages.

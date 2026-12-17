@@ -78,6 +78,7 @@ type functionCompiler struct {
 	exits       []byte // Lexical order of OP_END_TRY and OP_EXIT_USE.
 	initializer bool
 	contracts   *functionContracts
+	deferStart  int    // Source offset of the outer call, zero outside a defer statement.
 	clause      string // require, ensure or old while parsing an observation
 	globalReads int    // Detect expressions whose inferred type depends on a live global.
 	// Constants have no stack slot, so they live apart from locals.
@@ -188,6 +189,9 @@ func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, 
 	switch p.current.Type {
 	case TokenPrint, TokenVar, TokenConst, TokenAssert, TokenFun, TokenReturn, TokenClass, TokenLeftBrace, TokenIf, TokenSwitch, TokenWhile, TokenFor, TokenNext, TokenBreak, TokenBegin, TokenRetry, TokenException, TokenRaise, TokenIgnore, TokenUse:
 	default:
+		if p.startsDefer() {
+			break
+		}
 		p.parsePrecedence(precAssignment)
 		if !p.panicMode && p.current.Type == TokenEOF {
 			p.advance()
@@ -982,6 +986,11 @@ func (p *parser) synchronize() {
 }
 
 func (p *parser) statement() {
+	if p.startsDefer() {
+		p.advance()
+		p.deferStatement()
+		return
+	}
 	if p.startsContract() {
 		p.errorAt(p.current, "Write contracts at the start of a function or method.")
 		p.advance()
@@ -1845,7 +1854,12 @@ func (p *parser) call(start int) {
 		return
 	}
 	p.chunk.span = sourceSpan{start, p.previous.end}
-	p.chunk.Write(OpCall, p.previous.Line)
+	if p.deferStart != 0 && start == p.deferStart && p.current.Type == TokenSemicolon {
+		p.chunk.Write(OpDefer, p.previous.Line)
+		p.deferStart = 0
+	} else {
+		p.chunk.Write(OpCall, p.previous.Line)
+	}
 	p.chunk.Write(byte(count), p.previous.Line)
 	p.exprType = staticType{}
 	switch {
@@ -1972,7 +1986,7 @@ func (p *parser) dot(start int, canAssign bool) {
 		if receiver.kind == typeInstance && !receiver.nilable {
 			p.checkDelegateField(receiver.name, name)
 		}
-	} else if p.clause == "" && p.match(TokenLeftParen) {
+	} else if p.clause == "" && (p.deferStart == 0 || start != p.deferStart) && p.match(TokenLeftParen) {
 		count, _, _ := p.argumentList()
 		if !p.panicMode {
 			p.chunk.span = sourceSpan{start, p.previous.end}
@@ -2071,7 +2085,7 @@ func (p *parser) subscript(receiverStart int, canAssign bool) {
 		if accepts(item, p.exprType) == verdictNo {
 			p.ruleError(valueStart, listItemMessage(item, p.exprType.String()))
 		}
-	} else if p.clause == "" && p.match(TokenLeftParen) {
+	} else if p.clause == "" && (p.deferStart == 0 || receiverStart != p.deferStart) && p.match(TokenLeftParen) {
 		count, _, _ := p.argumentList()
 		if !p.panicMode {
 			p.chunk.span = sourceSpan{receiverStart, p.previous.end}
