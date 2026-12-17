@@ -36,6 +36,7 @@
       <section class="editor">
         <div class="bar">
           <h2><i data-lucide="file-code"></i>main.zac</h2>
+          <button id="explain" aria-haspopup="dialog" title="Explain a selection or compiler error"><i data-lucide="message-circle-question"></i>Explain</button>
           <button id="reset" title="Reset example" aria-label="Reset example"><i data-lucide="rotate-ccw"></i></button>
           <button id="copy" title="Copy code" aria-label="Copy code"><i data-lucide="copy"></i></button>
           <button id="run"><i data-lucide="play"></i>Run <kbd>Ctrl ↵</kbd></button>
@@ -54,5 +55,17 @@
     </div>
     <footer><i data-lucide="cpu"></i>Runs locally with WebAssembly</footer>
   </main>
+  <dialog id="explanation" aria-labelledby="explain-title">
+    <h2 id="explain-title"><i data-lucide="cpu"></i>Explain with Gemini Nano</h2>
+    <select id="topic" aria-label="What to explain"></select>
+    <pre id="excerpt" tabindex="0"></pre>
+    <p id="consent">For this request, allow Chrome to check availability and use only the text above with Zacscript guide notes on this device. No cloud service. Chrome may download several GB, using data, storage and battery.</p>
+    <p id="answer" role="status"></p>
+    <p class="caution">AI can be wrong. Trust the compiler. Nothing gets edited or run.</p>
+    <div class="steps">
+      <button id="dismiss" autofocus>Cancel</button>
+      <button id="allow">Allow once &amp; explain</button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -6,10 +6,11 @@ import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/
 import { tags } from '@lezer/highlight';
 import {
   createIcons, ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
-  Hand, Layers, List, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable,
+  Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable,
 } from 'lucide';
 import { examples } from './examples.js';
 import { analyze, loadModule, sourceWithinLimit } from './analysis.js';
+import { explain } from './explain.js';
 import './style.css';
 
 const $ = selector => document.querySelector(selector);
@@ -139,7 +140,8 @@ $('#chapter').onchange = event => select(examples.find(example => example.chapte
 $('#previous').onclick = () => select(examples[examples.indexOf(selected) - 1]);
 $('#next').onclick = () => select(examples[examples.indexOf(selected) + 1]);
 createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
-  Hand, Layers, List, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
+  Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
+$('#explain').onclick = () => explain(editor.state);
 $('#run').onclick = run;
 $('#stop').onclick = () => finish('Stopped');
 $('#clear').onclick = () => {
@@ -160,7 +162,7 @@ $('#copy').onclick = async () => {
 };
 if (/Mac|iPhone|iPad/.test(navigator.platform)) $('kbd').textContent = '⌘ ↵';
 document.addEventListener('keydown', event => {
-  if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+  if (!$('#explanation').open && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault();
     event.stopPropagation();
     run();

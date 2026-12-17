@@ -33,6 +33,14 @@ A future desktop [language server](https://microsoft.github.io/language-server-p
 
 Before release, check that `var total = ;` highlights only `;`, even after an emoji in a string on the same line. Correcting the expression or switching lessons must clear the error. Analyzing `print 42; while (true) {}` must produce no output and never start the loop.
 
-## Browser AI remains deferred
+## Explain asks before every request
 
-The playground does not check for or invoke AI models. Any future trial must ask for separate consent **before checking availability** and explain possible [model downloads](https://developer.chrome.com/docs/ai/understand-built-in-model-management), storage and device costs. Use only explicitly selected context and an on-device model. Offer cancellation and display explanations as plain text. Never fall back to a cloud service, embed API keys, apply edits or execute suggestions automatically. Declining or cancelling must leave editing and Run available.
+Select code or wait for an editor error, then choose **Explain**. If there are several choices, pick one and review the preview. **Allow once & explain** lets the page check availability and request one explanation. Opening the dialog, changing the choice and declining do not access the model. Editing, completion, compiler checks and Run work without AI.
+
+The playground uses only the [built-in Prompt API](https://developer.chrome.com/docs/ai/prompt-api) in Google Chrome 148 or later on supported desktops. Open the page directly over HTTPS or localhost. Hardware, available space and browser policy can prevent access. Chrome may [download Gemini Nano](https://developer.chrome.com/docs/ai/understand-built-in-model-management) using several GB of data and disk space. Running it uses memory, processing power and battery. Once the model is installed, inference works offline in the loaded page. Reloading the playground may still require a connection.
+
+Each request starts a fresh session. It receives the primary selection **or** one compiler message with its location and marked text, plus instructions and short notes from the [language guide](language-specification.md). The preview limit is 4,000 UTF-16 units. Check for private text before allowing access. The page adds no surrounding lines, other errors, output or conversation history. It sends no prompts to a server and has no cloud fallback.
+
+**Cancel** or Escape stops the request and discards late results. Chrome manages the model separately, so cancelling may not stop a shared download or free disk space. Closing clears the preview and explanation. Treat answers as plain text that can be wrong. The compiler decides whether a program is valid. Explain never changes or runs code.
+
+The browser tests simulate the Prompt API. To check a real installation, explain `print 42;`, then try the marked `;` in `var total = ;`. Verify the compiler error stays visible after closing. With the page still open and the model installed, disconnect and try another selection. Check that cancelling leaves Run usable.

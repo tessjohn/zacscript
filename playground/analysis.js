@@ -30,6 +30,8 @@ export async function analyze(view) {
     function finish(diagnostics) {
       clearTimeout(timer);
       current.onmessage = current.onerror = cancel = null;
+      // CodeMirror remaps old underlines while typing. Explain needs an exact match.
+      for (const diagnostic of diagnostics) diagnostic.doc = doc;
       resolve(diagnostics);
     }
     cancel = () => {

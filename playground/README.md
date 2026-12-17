@@ -8,6 +8,8 @@ Each Run starts a fresh worker and VM with contract checks enabled, like `-contr
 
 Pause while typing to see compiler errors without running the draft. Hover over an underline for the message. Type a keyword or built-in name, or press Ctrl+Space to open suggestions. The editor checks drafts locally without AI.
 
+For an optional explanation, select code or wait for a compiler error and click **Explain**. Review [what Gemini Nano uses](../docs/playground-security.md#explain-asks-before-every-request) before allowing a request. Chrome may download the model. Browser tests simulate the Prompt API and do not download it.
+
 ## GitHub Pages
 
 Before the first deployment, check that there is no existing project site to preserve, then select **Settings → Pages → Source → GitHub Actions**. The [workflow](../.github/workflows/static.yml) builds and tests pull requests. It publishes the contents of `dist/zacscript` on pushes to `main` or a manual run on `main`. GitHub supplies the `/zacscript/` prefix. Keep asset URLs relative and generated files out of Git.
