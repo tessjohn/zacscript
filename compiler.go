@@ -54,11 +54,8 @@ type parser struct {
 	// Only a list literal right at the start uses it, so [] in
 	// var xs: [num] = []; makes a list of num.
 	expected staticType
-	// Global types declared by this input, committed to the global bindings
-	// only if the whole input compiles. mixedGlobals are declared twice with
-	// different types, so while running they stay flexible.
+	// Types visible at this point in the source, independent of runtime bindings.
 	pendingGlobalTypes map[string]staticType
-	mixedGlobals       map[string]bool
 	// className is the class whose body is being compiled, for this's type.
 	className string
 	// Delegate fields of classes declared in this input, by class name.
@@ -81,6 +78,7 @@ type functionCompiler struct {
 	initializer bool
 	contracts   *functionContracts
 	clause      string // require, ensure or old while parsing an observation
+	globalReads int    // Detect expressions whose inferred type depends on a live global.
 	// Constants have no stack slot, so they live apart from locals.
 	constants []namedConstant
 }
@@ -169,7 +167,7 @@ func compile(source string, chunk *Chunk, vm *VM, lint *globalLint) bool {
 	p := parser{functionCompiler: &functionCompiler{chunk: chunk}, scanner: NewScanner(source), vm: vm, lint: lint,
 		knownClasses: make(map[string]*ObjClass), pendingConstants: make(map[string]Value), definedGlobals: make(map[string]bool),
 		exceptions: make(map[string]bool), globalUses: make(map[string]bool),
-		pendingGlobalTypes: make(map[string]staticType), mixedGlobals: make(map[string]bool), classDelegates: make(map[string][]delegateSpec)}
+		pendingGlobalTypes: make(map[string]staticType), classDelegates: make(map[string][]delegateSpec)}
 	p.advance()
 	if p.current.Type == TokenEOF {
 		p.advance()
@@ -225,14 +223,6 @@ func (p *parser) finish(opcode byte) bool {
 	for name := range p.globalUses {
 		p.vm.globals.bindings[p.vm.globals.ids[name]].referenced = true
 	}
-	for name, typ := range p.pendingGlobalTypes {
-		if p.mixedGlobals[name] {
-			typ = staticType{}
-		}
-		if id, ok := p.vm.globals.ids[name]; ok {
-			p.vm.globals.bindings[id].static = typ
-		}
-	}
 	p.chunk.span = p.previous.sourceSpan
 	p.chunk.Write(opcode, p.previous.Line)
 	return true
@@ -277,8 +267,7 @@ func (p *parser) funDeclaration() {
 	}
 	typ := staticType{kind: typeFun, signature: p.functionBody(name, false)}
 	if !p.panicMode {
-		p.defineVariable(name)
-		p.setVariableType(name, typ)
+		p.defineTypedVariable(name, typ)
 	}
 }
 
@@ -408,17 +397,15 @@ func (p *parser) typeAnnotation() staticType {
 	return typ
 }
 
-// checkStore compares the value just compiled with a typed place. A value
-// of unknown type is checked while running, unless the place checks itself.
-func (p *parser) checkStore(subject Token, want staticType, selfChecking bool) {
-	switch accepts(want, p.exprType) {
-	case verdictNo:
+// A function may run after a global it reads has been redeclared. Even a
+// statically matching expression then needs a check at a fixed local store.
+func (p *parser) checkStore(subject Token, want staticType, selfChecking bool, readsBefore int) {
+	verdict := accepts(want, p.exprType)
+	if verdict == verdictNo {
 		p.ruleError(subject, holdMessage(subject.Lexeme, want, p.exprType.String()))
-	case verdictMaybe:
-		if !selfChecking {
-			p.chunk.span = subject.sourceSpan
-			p.emitTypeCheck(typedName{name: subject.Lexeme, typ: want}, subject.Line)
-		}
+	} else if !selfChecking && (verdict == verdictMaybe || want.known() && p.globalReads != readsBefore) {
+		p.chunk.span = subject.sourceSpan
+		p.emitTypeCheck(typedName{name: subject.Lexeme, typ: want}, subject.Line)
 	}
 }
 
@@ -432,17 +419,17 @@ func (p *parser) emitTypeCheck(check typedName, line int) {
 	p.chunk.writeLongInstruction(OpCheckType, index, line)
 }
 
-// setVariableType records the type of a variable just declared in the
-// current scope: the innermost local, or a global.
-func (p *parser) setVariableType(name Token, typ staticType) {
+func (p *parser) defineTypedVariable(name Token, typ staticType) {
 	if p.scopeDepth > 0 {
 		p.locals[len(p.locals)-1].typ = typ
-		return
+	} else {
+		p.pendingGlobalTypes[name.Lexeme] = typ
+		if p.chunk.globalTypes == nil {
+			p.chunk.globalTypes = make(map[int]staticType)
+		}
+		p.chunk.globalTypes[len(p.chunk.Code)] = typ
 	}
-	if previous, ok := p.pendingGlobalTypes[name.Lexeme]; ok && (previous.kind != typ.kind || previous.name != typ.name) {
-		p.mixedGlobals[name.Lexeme] = true
-	}
-	p.pendingGlobalTypes[name.Lexeme] = typ
+	p.defineVariable(name)
 }
 
 func (p *parser) globalType(name string) staticType {
@@ -522,6 +509,7 @@ func (p *parser) varDeclarationNamed(name Token) {
 	if p.scopeDepth > 0 && !p.declareLocal(name) {
 		return
 	}
+	readsBefore := p.globalReads
 	if p.match(TokenEqual) {
 		p.expected = declared
 		p.parsePrecedence(precAssignment)
@@ -536,13 +524,11 @@ func (p *parser) varDeclarationNamed(name Token) {
 	typ := p.exprType.fixed()
 	if annotated {
 		typ = declared
-		// A global checks its own stores, but not its definition.
-		p.checkStore(name, declared, false)
 	}
+	p.checkStore(name, typ, false, readsBefore)
 	p.consume(TokenSemicolon, "Expect ';' after variable declaration.")
 	if !p.panicMode {
-		p.defineVariable(name)
-		p.setVariableType(name, typ)
+		p.defineTypedVariable(name, typ)
 	}
 }
 
@@ -773,8 +759,7 @@ func (p *parser) classDeclaration(exception bool) {
 			p.chunk.Write(0, name.Line)
 		}
 	}
-	p.defineVariable(name)
-	p.setVariableType(name, staticType{kind: typeClass, name: name.Lexeme})
+	p.defineTypedVariable(name, staticType{kind: typeClass, name: name.Lexeme})
 	if exception {
 		p.exceptions[name.Lexeme] = true
 	}
@@ -1590,6 +1575,7 @@ func (p *parser) namedVariable(name Token, canAssign bool) {
 	}
 	opcode := get
 	if canAssign && isAssignment(p.current.Type) {
+		readsBefore := p.globalReads
 		if slot >= 0 {
 			if p.locals[slot].captured {
 				p.errorAt(name, "Cannot assign to captured variable '"+name.Lexeme+"'.")
@@ -1607,7 +1593,7 @@ func (p *parser) namedVariable(name Token, canAssign bool) {
 			return
 		}
 		// A global checks its own stores while running.
-		p.checkStore(name, typ, slot < 0)
+		p.checkStore(name, typ, slot < 0, readsBefore)
 		if typ.signature != nil {
 			// Later calls cannot rely on the declared function's signature.
 			typ.signature = nil
@@ -1698,6 +1684,9 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 		p.ruleError(name, "Cannot rebind exception '"+name.Lexeme+"'.")
 	}
 	p.globalUses[name.Lexeme] = true
+	if opcode == OpGetGlobal && p.function != nil {
+		p.globalReads++
+	}
 	if opcode == OpDefineGlobal {
 		if _, ok := p.globalConstant(name.Lexeme); ok {
 			p.errorAt(name, "Cannot redeclare constant '"+name.Lexeme+"'.")

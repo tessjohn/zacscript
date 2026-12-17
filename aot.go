@@ -51,7 +51,7 @@ func emitGoSource(script *Chunk) ([]byte, error) {
 			return nil, fmt.Errorf("%s: %w", f.name.text, err)
 		}
 	}
-	fmt.Fprintf(&e, "var globals [%d]value\nvar defined [%d]bool\n", e.globals, e.globals)
+	fmt.Fprintf(&e, "var globals [%d]value\nvar defined [%d]bool\nvar globalKinds [%d]byte\n", e.globals, e.globals, e.globals)
 	e.WriteString(`var names = [...]string{""`)
 	for _, f := range e.functions {
 		fmt.Fprintf(&e, ",%q", f.name.text)
@@ -64,13 +64,21 @@ func emitGoSource(script *Chunk) ([]byte, error) {
 	return format.Source([]byte(e.String()))
 }
 
-func aotCheck(t staticType, slot int) (string, error) {
+func aotKind(t staticType) (byte, error) {
 	if !t.known() {
-		return "", nil
+		return 0, nil
 	}
 	kind := map[typeKind]byte{typeNum: 'n', typeBool: 'b', typeFun: 'f'}[t.kind]
 	if kind == 0 || t.nilable {
-		return "", fmt.Errorf("unsupported type %s", t.String())
+		return 0, fmt.Errorf("unsupported type %s", t.String())
+	}
+	return kind, nil
+}
+
+func aotCheck(t staticType, slot int) (string, error) {
+	kind, err := aotKind(t)
+	if kind == 0 {
+		return "", err
 	}
 	return fmt.Sprintf("if s[%d].kind != %q { fail(%q) }\n", slot, kind, "TypeError: expected "+t.String()+"."), nil
 }
@@ -155,7 +163,11 @@ func (e *goEmitter) body(c *Chunk, f *ObjFunction, id int) error {
 			}
 			e.globals = max(e.globals, arg+1)
 			if op == OpDefineGlobal {
-				stmt = fmt.Sprintf("globals[%d], defined[%d] = s[%d], true", arg, arg, top)
+				kind, err := aotKind(c.globalTypes[pc])
+				if err != nil {
+					return err
+				}
+				stmt = fmt.Sprintf("globals[%d], defined[%d], globalKinds[%d] = s[%d], true, %q", arg, arg, arg, top, kind)
 				n--
 			} else {
 				stmt = fmt.Sprintf("if !defined[%d] {fail(%q)}\n", arg, "NameError: undefined variable "+binding.name)
@@ -163,11 +175,8 @@ func (e *goEmitter) body(c *Chunk, f *ObjFunction, id int) error {
 					stmt += fmt.Sprintf("s[%d] = globals[%d]", n, arg)
 					n++
 				} else {
-					check, err := aotCheck(binding.static, top)
-					if err != nil {
-						return err
-					}
-					stmt += check + fmt.Sprintf("globals[%d] = s[%d]", arg, top)
+					stmt += fmt.Sprintf("if k := globalKinds[%d]; k != 0 && k != s[%d].kind { fail(%q) }\n", arg, top, "TypeError: wrong type for "+binding.name+".")
+					stmt += fmt.Sprintf("globals[%d] = s[%d]", arg, top)
 				}
 			}
 		case OpCheckType:

@@ -805,6 +805,9 @@ xs[-1];
 			"IndexError: List index -1 is out of range for a list of length 3.\n  --> " + listChecks + ":13:1\n"},
 		{"lists: a global list keeps its item type across prompt inputs", nil, "var xs = [1];\npush(xs, \"a\");\npush(xs, 2); print xs;\n", 0, "> > > [1, 2]\n> \n", "[line 1] Error at '\"a\"': List holds num, so it cannot hold str.\n"},
 		{"types: assigning another function drops the old signature", nil, "fun one(a) { return a; } fun two(a, b) { return b; } { var flag = true; one = two; flag = false; } print one(1, 2);\n", 0, "> 2\n> \n", ""},
+		{"types: redeclared global cannot bypass local checks", nil, `var x=1; fun read(){var a:num=x; return ()=>a;} fun store(){var b:num=2; begin {b=x;} rescue TypeError {print b;} } print read()(); var x="bad"; begin {print read()();} rescue TypeError {print "rejected";} store();` + "\n", 0, "> 1\nrejected\n2\n> \n", ""},
+		{"types: redeclarations take effect in order", nil, `fun set(v){x=v;} var x:num=1; begin {set("bad");} rescue TypeError {print x;} set(2); print x; var x="ok"; begin {set(3);} rescue TypeError {print x;} set("new"); print x;` + "\n", 0, "> 1\n2\nok\nnew\n> \n", ""},
+		{"types: failed prompt keeps only executed declarations", nil, "var x:num=1;\nvar y=7; print missing; var x=\"bad\";\nx=\"bad\";\nprint x; print y;\n", 0, "> > > > 1\n7\n> \n", "NameError: Undefined variable 'missing'.\n  --> <repl:2>:1:16\n[line 1] Error at 'x': x is num, so it cannot hold str.\n"},
 		{"types: a global keeps its type across prompt inputs until redeclared", nil, "var x = 1;\nx = \"a\";\nfun f(v) { x = v; }\nf(\"a\");\nvar x = \"text\";\nf(2);\n", 0, "> > > > > > > \n", "" +
 			"[line 1] Error at 'x': x is num, so it cannot hold str.\n" +
 			"TypeError: x is num, so it cannot hold str.\n  --> <repl:3>:1:12\nStack trace:\n  f()  <repl:3>:1:12\n  script  <repl:4>:1:1\n" +

@@ -155,9 +155,9 @@ service(car);        // works: Car answers start through its engine
 ## Compiler and VM
 
 1. **Static types.** The parser records the type of the expression it just compiled. Each expression rule sets it, and binary operators combine the two sides. The single pass keeps working: a rule knows its operands' types as soon as it has compiled them.
-2. **Variables.** Each local, and a compile-time type for each global, holds its fixed type or unknown. Global types are kept on the global binding and committed only when the whole input compiles, as constants are. A global declared twice in one input with different types stays flexible while running, so a store between the two declarations is not rejected by the later type.
+2. **Variables.** The compiler tracks the visible type at each point in the source. Each `OP_DEFINE_GLOBAL` installs its own type together with the value when it executes. Stores between declarations use the first declaration’s type. An error before a redeclaration leaves the previous binding intact.
 3. **Annotations** are parsed in `varDeclaration`, parameter lists and after a parameter list. Parameter and return types are stored on `ObjFunction`.
-4. **Runtime checks.** `callFunction` checks typed parameters and `OP_RETURN` checks a typed result. A new `OP_CHECK_TYPE` instruction checks a value of unknown type before it is stored in a fixed local. `OP_SET_GLOBAL` checks the global's fixed type.
+4. **Runtime checks.** `callFunction` checks typed parameters and `OP_RETURN` checks a typed result. `OP_CHECK_TYPE` checks unknown values before a fixed local store. It also checks expressions that read globals inside functions, because the global may have been redeclared by the time the function runs. `OP_SET_GLOBAL` checks the active global type.
 5. **Limits of one pass.** A function compiled before something it uses is declared sees that name's type as unknown, so its uses are checked at runtime instead.
 
 ## Error messages

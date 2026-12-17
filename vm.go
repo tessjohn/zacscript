@@ -658,6 +658,7 @@ func (vm *VM) run() InterpretResult {
 			}
 			vm.replaceOperands(slot, result)
 		case OpGetGlobal, OpSetGlobal, OpDefineGlobal:
+			pc := vm.IP - 1
 			id, ok := vm.Chunk.readOperand(vm.IP, 3)
 			if !ok || vm.Chunk.globals != &vm.globals || id >= len(vm.globals.bindings) {
 				return InterpretRuntimeError
@@ -680,6 +681,7 @@ func (vm *VM) run() InterpretResult {
 					break
 				}
 				if instruction == OpDefineGlobal {
+					binding.static = vm.Chunk.globalTypes[pc]
 					binding.value = vm.pop()
 					binding.exception = binding.value.kind == classKind && binding.value.asClass().exception && binding.name == binding.value.asClass().name.text
 					binding.defined = true
@@ -690,6 +692,7 @@ func (vm *VM) run() InterpretResult {
 						break
 					}
 					binding.value = value
+					binding.static.signature = nil
 				}
 			}
 		case OpClosure:

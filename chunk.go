@@ -89,16 +89,17 @@ type LineEntry struct {
 }
 
 type Chunk struct {
-	Code       []byte
-	Lines      []LineEntry
-	source     *sourceFile
-	span       sourceSpan // Only operations that can fail or call need precise spans.
-	Constants  ValueArray
-	globals    *globalTable
-	delegates  []delegateSpec
-	typeChecks []typedName               // Operands of OP_CHECK_TYPE.
-	rescues    [][]rescueClause          // Ordered filters and absolute targets for each OP_TRY.
-	loops      map[int]func([]Value) int // Numeric loop header to guarded execution plan.
+	Code        []byte
+	Lines       []LineEntry
+	source      *sourceFile
+	span        sourceSpan // Only operations that can fail or call need precise spans.
+	Constants   ValueArray
+	globals     *globalTable
+	globalTypes map[int]staticType // Type at each OP_DEFINE_GLOBAL instruction.
+	delegates   []delegateSpec
+	typeChecks  []typedName               // Operands of OP_CHECK_TYPE.
+	rescues     [][]rescueClause          // Ordered filters and absolute targets for each OP_TRY.
+	loops       map[int]func([]Value) int // Numeric loop header to guarded execution plan.
 }
 
 func (c *Chunk) readOperand(offset, width int) (int, bool) {

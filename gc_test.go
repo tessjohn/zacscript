@@ -330,11 +330,12 @@ func TestVMGCFunctionFrames(t *testing.T) {
 				return value == ("argu" + "ment");
 			}
 			var caller; // Flexible, so the running function can release itself.
-			fun caller() {
+			caller = fun() {
 				caller = nil;
 				return child("arg" + "ument") and "future" == ("fu" + "ture");
-			}
+			};
 			var result = caller();
+			assert caller == nil;
 			var script = "after" == ("af" + "ter");
 		`) != InterpretOK {
 			t.Fatal("could not run function-frame GC workload")

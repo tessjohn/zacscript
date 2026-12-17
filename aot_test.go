@@ -33,6 +33,7 @@ func TestAOT(t *testing.T) {
 		{"expression", `3 > 2 ? 4 : 9`, ""},
 		{"assert", `print 1; assert false, "oops"; print 2;`, "Assertion failed: oops."},
 		{"dynamic", `fun twice(n) { return n + n; } print twice(false);`, "TypeError"},
+		{"redeclare", `fun set(v){ x=v; } var x=1; set(2); print x; var x=false; set(true); print x; set(3);`, "TypeError"},
 		{"unsupported", `fun f() { return "text"; }`, "unsupported"},
 		{"native", `print clock();`, "unsupported"},
 	} {
