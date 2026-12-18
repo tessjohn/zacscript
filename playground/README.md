@@ -6,6 +6,8 @@ Run `npx playwright install chromium` once or set `CHROME_PATH` to an installed 
 
 Each Run starts a fresh worker and VM with contract checks enabled, like `-contracts` on the CLI. Use Stop at any time. The playground allows 64 KiB each for source and output, times out after five seconds and checks for WebAssembly memory growth beyond 64 MiB. Drafts stay in the browser until reload. See [Playground security and privacy](../docs/playground-security.md) for what these limits cover and the requirements for future editor features.
 
+Choose **Learn delegation** for four lessons based on ADR 0009. Each lesson has an editable program, a prediction, an explanation and a change to try. The last two deliberately raise errors: a replacement lacks a required method, then a team tries to create a forwarding loop. Links such as `#delegation/replace-component` open a particular lesson without sharing draft code. Reloading keeps the lesson selection but discards edits.
+
 Pause while typing to see compiler errors without running the draft. Hover over an underline for the message. Type a keyword or built-in name, or press Ctrl+Space to open suggestions. The editor checks drafts locally without AI.
 
 For an optional explanation, select code or wait for a compiler error and click **Explain**. Review [what Gemini Nano uses](../docs/playground-security.md#explain-asks-before-every-request) before allowing a request. Chrome may download the model. Browser tests simulate the Prompt API and do not download it.

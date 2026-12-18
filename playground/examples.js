@@ -1,3 +1,11 @@
+import { delegationLessons } from './delegation.js';
+
+const countdown = `var pilotName = "Luke";
+for (var i = 3; i > 0; i = i - 1) {
+  print i;
+}
+print "Ready, " + pilotName + "?";`;
+
 export const examples = [
   {
     chapter: 'Getting started', name: 'Hello, world!', icon: 'hand',
@@ -68,6 +76,111 @@ print minutes * MINUTE;`,
   print level;
 }
 print level;`,
+  },
+  {
+    chapter: 'Principles', name: 'No inheritance. Just delegation.', icon: 'layers',
+    guide: 'Zac is very good at delegation. So is my car. I ask the car for another 10 km/h. The car asks the engine. Run it and you’ll see 50 twice. The second time, I asked the engine directly.',
+    relatedChapter: 'Delegation',
+    source: `class Engine {
+  init(speed) { this.speed = speed; }
+  accelerate(by) {
+    this.speed = this.speed + by;
+    return this.speed;
+  }
+}
+class Car {
+  delegate engine: Engine (accelerate);
+  init(engine) { this.engine = engine; }
+}
+
+var engine = Engine(40);
+var car = Car(engine);
+print car.accelerate(10);
+print engine.speed;`,
+  },
+  {
+    name: 'Trust but verify.', icon: 'shield-check',
+    guide: 'I delegated the checking to Zacscript. I owe the engine a positive number. It owes me two things: the extra 10 km/h and an honest answer. Run prints 50. Add 5 instead of by and the first ensure fails. Put by back but return 45 and the second one fails.',
+    source: `class Engine {
+  init(speed) { this.speed = speed; }
+  accelerate(by: num): num {
+    require by > 0;
+    ensure this.speed == old(this.speed) + by;
+    ensure result == this.speed;
+
+    this.speed = this.speed + by;
+    return this.speed;
+  }
+}
+
+print Engine(40).accelerate(10);`,
+  },
+  {
+    name: 'It is what it is.', icon: 'repeat',
+    guide: 'Please don’t charge me for three coffees. Only the printer gets a retry. You’ll see one payment, three attempts and still no receipt. Before I can say “It is what it is,” I have to say what it is. Here, it’s PrinterOffline.',
+    source: `exception PrinterOffline;
+
+fun printReceipt() {
+  begin {
+    print "Trying to print the receipt";
+    raise PrinterOffline("Printer still offline");
+  } rescue PrinterOffline {
+    retry(2);
+  }
+}
+
+print "Coffee paid for";
+begin {
+  printReceipt();
+} rescue PrinterOffline (err) {
+  print err.message;
+  print "It is what it is.";
+}`,
+  },
+  {
+    name: 'May the Type Be With You.', icon: 'variable',
+    guide: 'Zac likes Star Wars. I like Rust. I’d like the compiler to insist I check for nil. That’s still on my wish list. For now, str? says a string might be nil. Run it and you’ll see nil, then “Luke”. The assertion stays quiet unless I put the wrong pilot in the cockpit.',
+    source: `var pilot: str?;
+print pilot;
+
+pilot = "Luke";
+assert pilot == "Luke", "Wrong pilot!";
+print pilot;`,
+  },
+  {
+    name: 'Why should a programming language be boring?', icon: 'braces',
+    guide: 'Run counts down from 3 and asks “Ready, Luke?” Now open Star Wars and press Check in “May the Force”. Same code. No countdown. The compiler wishes you luck. Try “There is no try” to see what it thinks of try.',
+    source: countdown,
+    relatedChapter: 'Star Wars',
+  },
+  {
+    name: 'Nothing consequential should be hidden in plain sight.', icon: 'list',
+    guide: 'I asked you to count my chocolates. Who said you could have one? Run it and you’ll see 3, then 2. The name says count. The pop quietly takes a chocolate out of my box. Delete that line and count again.',
+    source: `fun count(chocolates) {
+  var total = len(chocolates);
+  pop(chocolates);
+  return total;
+}
+
+var box = ["milk", "dark", "white"];
+print count(box);
+print count(box);`,
+  },
+  {
+    name: 'It’s not procrastination. It’s defer.', icon: 'repeat',
+    guide: 'If someone else can do it, delegate it. If it can wait, defer it. I borrowed a path and added “docs”. Now I owe the caller a pop. You’ll see “docs”, then ["home", "zac"]. Even on an early return, defer pays my debt before the caller gets the path back.',
+    source: `fun visit(path, name) {
+  push(path, name);
+  defer pop(path);
+
+  print path[len(path) - 1];
+  if (name == "docs") return;
+  print "Still looking";
+}
+
+var path = ["home", "zac"];
+visit(path, "docs");
+print path;`,
   },
   {
     chapter: 'Control flow', name: 'Conditionals', icon: 'git-branch',
@@ -458,6 +571,7 @@ for (var word in words) {
 print counts["tea"];
 print counts["milk"];`,
   },
+  ...delegationLessons,
   {
     chapter: 'Star Wars', name: 'There is no try', icon: 'braces', checkOnly: true,
     guide: 'Yoda had a point. Press Check, then replace try with begin and check again. These lessons compile your code without running it.',
@@ -485,10 +599,6 @@ fun launch() {
   {
     name: 'May the Force', icon: 'shield-check', checkOnly: true,
     guide: 'Press Check for a clean send-off. The compiler never runs the countdown. Misspell pilotName on the last line to see what changes.',
-    source: `var pilotName = "Luke";
-for (var i = 3; i > 0; i = i - 1) {
-  print i;
-}
-print "Ready, " + pilotName + "?";`,
+    source: countdown,
   },
 ];

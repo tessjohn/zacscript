@@ -16,7 +16,7 @@ import './style.css';
 const $ = selector => document.querySelector(selector);
 const output = $('#output');
 const status = $('#status');
-const keywords = 'fun return print var const if else for in while next break class this nil true false begin rescue raise assert switch case default and or retry ignore exception delegate use as require ensure'.split(' ');
+const keywords = 'fun return print var const if else for in while next break class this nil true false begin rescue raise assert switch case default and or retry ignore exception delegate use as defer require ensure'.split(' ');
 const builtins = 'filter map reduce find any all sortBy groupBy mapKeys mapValues hasField delete clock str HashMap has len push pop insert remove'.split(' ');
 const keyword = new RegExp(`(?:${keywords.join('|')})\\b`);
 const language = StreamLanguage.define({
@@ -38,14 +38,15 @@ const language = StreamLanguage.define({
   },
 });
 const extensions = [basicSetup, language, EditorView.lineWrapping,
+  EditorView.theme({}, { dark: true }),
   linter(analyze, { delay: 250 }),
   EditorView.contentAttributes.of({ 'aria-label': 'Zacscript editor' }),
   syntaxHighlighting(HighlightStyle.define([
-    { tag: tags.keyword, color: '#8434bf' },
-    { tag: tags.function(tags.variableName), color: '#175cce' },
-    { tag: tags.string, color: '#0a7955' },
-    { tag: tags.number, color: '#b44513' },
-    { tag: tags.comment, color: '#69737d', fontStyle: 'italic' },
+    { tag: tags.keyword, color: '#d0a0ff' },
+    { tag: tags.function(tags.variableName), color: '#77d5ff' },
+    { tag: tags.string, color: '#90e9ba' },
+    { tag: tags.number, color: '#ffb97d' },
+    { tag: tags.comment, color: '#96a5bc', fontStyle: 'italic' },
   ])),
 ];
 const editor = new EditorView({ parent: $('#code') });
@@ -108,39 +109,87 @@ function select(example) {
   selected = example;
   editor.setState(example.draft ?? EditorState.create({ doc: example.source, extensions }));
   const index = examples.indexOf(example);
+  const lessons = examples.filter(item => item.chapter === example.chapter);
+  const lessonIndex = lessons.indexOf(example);
+  const learning = !!example.question;
+  $('main').classList.toggle('learning', learning);
+  $('#chapter-info').hidden = !learning;
+  $('#lesson-notes').hidden = !learning;
+  $('#lesson-index').open = true;
+  $('#lesson-result').open = false;
+  $('#lesson-comparison').hidden = !example.comparison;
+  $('#lesson-comparison').open = false;
+  if (example.comparison) {
+    $('#comparison-source').textContent = example.comparison.source;
+    $('#comparison-output').textContent = example.comparison.expected;
+  }
+  $('#index-progress').textContent = `${lessonIndex + 1} / ${lessons.length}`;
+  if (learning) {
+    $('#question').textContent = example.question;
+    $('#expected').textContent = example.expected;
+    $('#lesson-explanation').textContent = example.explanation;
+    $('#rationale').textContent = example.rationale;
+    $('#try-it').textContent = example.tryIt;
+    $('#decision').href = `https://github.com/tessjohn/zacscript/blob/main/docs/adr/0009-add-delegation.md#${example.adr}`;
+  }
+  history.replaceState(null, '', learning ? `#delegation/${example.id}` : location.pathname + location.search);
   $('#chapter').value = example.chapter;
-  $('#progress').textContent = `Lesson ${index + 1} of ${examples.length}`;
+  $('#progress').textContent = `Lesson ${lessonIndex + 1} of ${lessons.length}`;
   $('#lesson').textContent = example.name;
   $('#hint').textContent = example.guide;
+  $('#related').hidden = !example.relatedChapter;
+  if (example.relatedChapter) $('#related').textContent = `Open ${example.relatedChapter} →`;
   $('#run span').textContent = example.checkOnly ? 'Check' : 'Run';
   $('.console').classList.toggle('diagnostics', !!example.checkOnly);
   $('#previous').disabled = index === 0;
   $('#next').disabled = index === examples.length - 1;
+  $('#next').textContent = examples[index + 1] && examples[index + 1].chapter !== example.chapter ? 'Next chapter →' : 'Next lesson →';
   const choices = $('#choices');
-  for (const [i, button] of Array.from(choices.children).entries()) {
+  for (const button of choices.querySelectorAll('button')) {
+    const i = Number(button.dataset.index);
     button.hidden = examples[i].chapter !== example.chapter;
     button.setAttribute('aria-pressed', i === index);
   }
-  const active = choices.children[index];
+  const active = choices.querySelector(`[data-index="${index}"]`);
   choices.scrollLeft = active.offsetLeft - (choices.clientWidth - active.offsetWidth) / 2;
+  if (learning) choices.scrollTop = active.offsetTop - choices.offsetTop - choices.clientHeight / 2 + active.offsetHeight / 2;
   output.textContent = '';
   finish('Ready');
 }
 
 let chapter;
+let number;
 for (const example of examples) {
-  if (example.chapter) {
+  if (example.chapter && example.chapter !== chapter) {
     chapter = example.chapter;
+    number = 0;
     $('#chapter').add(new Option(chapter, chapter));
   } else {
     example.chapter = chapter;
   }
   const button = document.createElement('button');
-  button.innerHTML = `<i data-lucide="${example.icon}"></i>${example.name}`;
+  number++;
+  button.innerHTML = example.question ? `<span class="lesson-number">${String(number).padStart(2, '0')}</span>${example.name}`
+    : `<i data-lucide="${example.icon}"></i>${example.name}`;
   button.onclick = () => select(example);
+  button.dataset.index = examples.indexOf(example);
   $('#choices').append(button);
 }
-$('#chapter').onchange = event => select(examples.find(example => example.chapter === event.target.value));
+function openChapter(name) {
+  select(examples.find(example => example.chapter === name));
+}
+$('#chapter').onchange = event => openChapter(event.target.value);
+$('#principles').onclick = () => openChapter('Principles');
+$('#related').onclick = () => openChapter(selected.relatedChapter);
+function openDelegationLink() {
+  if (!location.hash) select(examples[0]);
+  else if (location.hash === '#delegation') openChapter('Delegation');
+  else {
+    const example = examples.find(item => item.id && location.hash === `#delegation/${item.id}`);
+    if (example) select(example);
+  }
+}
+window.addEventListener('hashchange', openDelegationLink);
 $('#previous').onclick = () => select(examples[examples.indexOf(selected) - 1]);
 $('#next').onclick = () => select(examples[examples.indexOf(selected) + 1]);
 createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
@@ -172,5 +221,8 @@ document.addEventListener('keydown', event => {
     run();
   }
 }, true);
-select(examples[0]);
-run();
+if (location.hash.startsWith('#delegation')) openDelegationLink();
+if (!selected) {
+  select(examples[0]);
+  run();
+}

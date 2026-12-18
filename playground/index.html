@@ -16,12 +16,19 @@
   </nav></header>
   <main>
     <div class="intro">
-      <div><h1>Playground</h1><p>Write and run Zacscript right in your browser.</p></div>
-      <img src="landscape.svg" alt="">
+      <div><h1>Playground</h1><p>May the Force be with you.</p>
+        <button id="principles">Explore the seven principles →</button>
+        <a class="chapter-shortcut" href="#delegation">Learn delegation <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div id="chapter-info" hidden>
+      <p class="eyebrow">Principle 01 · Four short lessons</p>
+      <h2>No inheritance. Just delegation.</h2>
     </div>
     <section id="guide">
       <div aria-live="polite"><h2><span id="progress"></span><span id="lesson"></span></h2>
         <p id="hint"></p>
+        <button id="related" hidden></button>
       </div>
       <div class="steps">
         <button id="previous" aria-label="Previous lesson">←</button>
@@ -31,7 +38,10 @@
     <div class="workspace">
       <section class="examples">
         <h2><select id="chapter" aria-label="Tutorial chapter"></select></h2>
-        <div id="choices"></div>
+        <details id="lesson-index" open>
+          <summary>Choose a lesson <span id="index-progress"></span></summary>
+          <div id="choices" role="group" aria-label="Lessons"></div>
+        </details>
       </section>
       <section class="editor">
         <div class="bar">
@@ -44,14 +54,41 @@
         </div>
         <div id="code"></div>
       </section>
-      <section class="console">
-        <div class="bar">
-          <h2><i data-lucide="terminal"></i>Output</h2>
-          <button id="clear"><i data-lucide="trash-2"></i>Clear</button>
-        </div>
-        <pre id="output" tabindex="0" aria-label="Program output"></pre>
-        <div id="status" role="status"></div>
-      </section>
+      <div class="results">
+        <section class="console">
+          <div class="bar">
+            <h2><i data-lucide="terminal"></i>Output</h2>
+            <button id="clear"><i data-lucide="trash-2"></i>Clear</button>
+          </div>
+          <pre id="output" tabindex="0" aria-label="Program output"></pre>
+          <div id="status" role="status"></div>
+        </section>
+        <section id="lesson-notes" aria-label="Lesson guide" hidden>
+          <p class="eyebrow">Before you run</p>
+          <p id="question"></p>
+          <details id="lesson-result">
+            <summary>Expected result &amp; explanation</summary>
+            <p class="baseline-note">For the original example. Your edits may change the result.</p>
+            <pre id="expected"></pre>
+            <p id="lesson-explanation"></p>
+          </details>
+          <h3>Why this design?</h3>
+          <p id="rationale"></p>
+          <h3>Try one change</h3>
+          <p id="try-it"></p>
+          <details id="lesson-comparison" hidden>
+            <summary>Run the JavaScript comparison</summary>
+            <p>Save the JavaScript below as <code>intern.js</code>, then run:</p>
+            <pre class="comparison-code">node intern.js</pre>
+            <p>Or paste it into your browser’s developer console. The editor’s Run button runs Zacscript, not JavaScript.</p>
+            <pre id="comparison-source" class="comparison-code" tabindex="0" aria-label="JavaScript prototype example"></pre>
+            <h3>JavaScript output</h3>
+            <pre id="comparison-output"></pre>
+            <p>The prototype chain finds the Intern’s method, but <code>leader.fixBug()</code> keeps Leader as <code>this</code>. Returning <code>this</code> identifies Leader, so only Leader’s employment changes. JavaScript can also forward explicitly; this example uses prototype lookup.</p>
+          </details>
+          <a id="decision" target="_blank" rel="noopener">Read the design decision <span aria-hidden="true">↗</span></a>
+        </section>
+      </div>
     </div>
     <footer><i data-lucide="cpu"></i>Runs locally with WebAssembly</footer>
   </main>

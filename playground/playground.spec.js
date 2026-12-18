@@ -12,6 +12,13 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Hello, world!': 'Hello, world!\nHello, Ada!\nHello, Linus!\nHello, Grace!',
     Numbers: '11\n12.5\n4.5', Strings: 'Hi, Zac!\nfalse', Booleans: 'true\nfalse\nfalse',
     'Nil & optionals': 'nil\nReady\nfalse', Variables: '120\n180', 'Block scope': '2\n1',
+    'No inheritance. Just delegation.': '50\n50',
+    'Trust but verify.': '50',
+    'It is what it is.': 'Coffee paid for\n' + 'Trying to print the receipt\n'.repeat(3) + 'Printer still offline\nIt is what it is.',
+    'May the Type Be With You.': 'nil\nLuke',
+    'Why should a programming language be boring?': '3\n2\n1\nReady, Luke?',
+    'Nothing consequential should be hidden in plain sight.': '3\n2',
+    'It’s not procrastination. It’s defer.': 'docs\n["home", "zac"]',
     Conditionals: 'Passed!', 'Logic & choice': 'true\nEnter', Switch: 'Go',
     While: '3\n2\n1\nLiftoff!', 'Counting for': '1\n4\n9\n16', 'For … in': 'red\nblue',
     'Skip with next': '1\n3', 'Nested loops': 'A1\nA2\nB1\nB2', 'Open-ended for': '16',
@@ -30,7 +37,7 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Linear search': '1\n-1', 'Reverse a list': '[5, 4, 3, 2, 1]', 'Word counts': '2\n1',
   };
   const choices = page.locator('#choices button');
-  await expect(choices).toHaveCount(Object.keys(answers).length + 3);
+  await expect(choices).toHaveCount(Object.keys(answers).length + 3 + 4);
   for (const [name, answer] of Object.entries(answers)) {
     await expect(page.locator('#lesson')).toHaveText(name);
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
@@ -39,11 +46,13 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     expect(await page.locator('#output').textContent()).toBe(answer + '\n');
     if (await page.isEnabled('#next')) await page.click('#next');
   }
-  await expect(page.locator('#chapter')).toHaveValue('Star Wars');
+  await expect(page.locator('#chapter')).toHaveValue('Delegation');
 });
 
 test('Star Wars checks the current draft without executing it', async ({ page }) => {
-  await page.selectOption('#chapter', 'Star Wars');
+  await page.getByRole('button', { name: 'Explore the seven principles' }).click();
+  await page.getByRole('button', { name: 'Why should a programming language be boring?' }).click();
+  await page.getByRole('button', { name: 'Open Star Wars' }).click();
   const output = page.locator('#output');
   const check = page.getByRole('button', { name: /^Check/ });
   await check.click();
