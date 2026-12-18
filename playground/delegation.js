@@ -1,20 +1,20 @@
 export const delegationLessons = [
   {
     chapter: 'Delegation', id: 'select-methods', name: 'Forward only the methods you choose',
-    guide: 'Zac delegates the meetings, not the decisions.',
-    question: 'Both Zac and the Engineer have an opinion. Who makes the decision?',
-    expected: 'We discussed the problem for two hours.\nShip it by Friday.',
-    explanation: 'Zac forwards attendMeeting() to the Engineer. Zac handles makeDecision() himself.',
-    rationale: 'A method list keeps the jobs Zac delegates explicit. Adding a method to Engineer won’t automatically make it available through Zac.',
+    guide: 'Zac is the manager. He sends the Engineer to the meeting and makes the final decision himself.',
+    question: 'Both classes define makeDecision(). Whose answer does zac.makeDecision() print?',
+    expected: 'Engineer: We discussed the problem for two hours.\nZac (Manager): Ship it by Friday.',
+    explanation: 'Zac delegates only attendMeeting() to the Engineer. When you call zac.makeDecision(), Zac’s own method sets the deadline.',
+    rationale: 'Adding resign() to Engineer tomorrow shouldn’t make zac.resign() work. The list keeps Zac’s responsibilities stable as Engineer changes. Ruby’s def_delegators and Scala 3’s export lists inspired this approach.',
     tryIt: 'Change zac.makeDecision() to zac.engineer.makeDecision() to hear the Engineer’s verdict.',
     adr: 'method-lists',
     source: `class Engineer {
   attendMeeting() {
-    print "We discussed the problem for two hours.";
+    print "Engineer: We discussed the problem for two hours.";
   }
 
   makeDecision() {
-    print "We need more time.";
+    print "Engineer: We need more time.";
   }
 }
 
@@ -26,7 +26,7 @@ class Zac {
   }
 
   makeDecision() {
-    print "Ship it by Friday.";
+    print "Zac (Manager): Ship it by Friday.";
   }
 }
 

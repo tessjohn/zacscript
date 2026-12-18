@@ -4,7 +4,7 @@ import { delegationLessons } from './delegation.js';
 
 test('the four lessons run in order, including both deliberate assignment errors', async ({ page }) => {
   const outcomes = [
-    'We discussed the problem for two hours.\nShip it by Friday.',
+    'Engineer: We discussed the problem for two hours.\nZac (Manager): Ship it by Friday.',
     'Intern broke production.\nIntern got fired.\nfalse\ntrue\ntrue',
     "Fixed the bug. Modified 86 files.\nTypeError: Field 'engineer' expects Engineer, but Duck has no method debug.",
     "Production restored.\nTypeError: Field 'owner' would make this Team forward to itself.",
@@ -27,7 +27,7 @@ test('the four lessons run in order, including both deliberate assignment errors
 
 test('the suggested edits work in each standalone lesson', async ({ page }) => {
   const edits = [
-    ['zac.makeDecision();', 'zac.engineer.makeDecision();', 'We discussed the problem for two hours.\nWe need more time.'],
+    ['zac.makeDecision();', 'zac.engineer.makeDecision();', 'Engineer: We discussed the problem for two hours.\nEngineer: We need more time.'],
     ['leader.fire(culprit);', 'print culprit == intern;\nleader.fire(culprit);', 'Intern broke production.\ntrue\nIntern got fired.\nfalse\ntrue\ntrue'],
     ['quack()', 'debug()', 'Fixed the bug. Modified 86 files.\nQuack.', '\ndebug();'],
     ['sre.owner = product;', 'sre.owner = Engineer();', 'Production restored.\nProduction restored.', '\nproduct.resolveIncident();'],
