@@ -51,12 +51,6 @@ func main() {
 		}
 		return
 	}
-	if js.Global().Get("checkOnly").Truthy() {
-		if !vm.checkSource(source, &globalLint{declarations: make(map[string]struct{})}) {
-			os.Exit(65)
-		}
-		return
-	}
 	switch vm.Interpret(source) {
 	case InterpretCompileError:
 		os.Exit(65)

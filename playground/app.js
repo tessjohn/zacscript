@@ -73,10 +73,9 @@ async function run() {
   if (source === null) {
     return finish('Source exceeds 64 KiB.', 'error');
   }
-  const checkOnly = !!selected.checkOnly;
   const testOnly = !!selected.testOnly;
   const contractsEnabled = contracts.checked;
-  const action = checkOnly ? 'Checking…' : testOnly ? 'Testing…' : 'Running…';
+  const action = testOnly ? 'Testing…' : 'Running…';
   status.textContent = module ? action : 'Loading interpreter…';
   status.className = '';
   $('#run').hidden = true;
@@ -92,14 +91,14 @@ async function run() {
       if (worker !== current) return;
       if (data.text) output.append(data.text);
       else if (data.error) finish(data.error, 'error');
-      else if (data.code === 0) finish(checkOnly ? 'Check complete' : testOnly ? 'Tests passed' : 'Finished successfully', 'success');
+      else if (data.code === 0) finish(testOnly ? 'Tests passed' : 'Finished successfully', 'success');
       else if (testOnly && data.code === 1) finish('Tests failed', 'error');
       else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
     };
     module ??= await loadModule();
     if (worker !== current) return;
     status.textContent = action;
-    current.postMessage({ module, source, checkOnly, testOnly, contractsEnabled });
+    current.postMessage({ module, source, testOnly, contractsEnabled });
     deadline = setTimeout(() => {
       if (worker === current) finish('Timed out after 5 seconds.', 'error');
     }, 5000);
@@ -116,9 +115,14 @@ function select(example) {
   const lessons = examples.filter(item => item.chapter === example.chapter);
   const lessonIndex = lessons.indexOf(example);
   const learning = !!example.question;
+  const freePlay = example.chapter === 'Playground';
   $('main').classList.toggle('learning', learning);
+  $('main').classList.toggle('free-play', freePlay);
   $('#chapter-info').hidden = !learning;
   $('#lesson-notes').hidden = !learning;
+  $('#lesson-index').hidden = freePlay;
+  $('#guide .steps').hidden = freePlay;
+  $('#progress').hidden = freePlay;
   $('#lesson-index').open = true;
   $('#lesson-result').open = false;
   $('#lesson-comparison').hidden = !example.comparison;
@@ -138,37 +142,39 @@ function select(example) {
     $('#try-it').textContent = example.tryIt;
     $('#decision').href = `https://github.com/tessjohn/zacscript/blob/main/docs/adr/${example.chapter === 'Delegation' ? `0009-add-delegation.md#${example.adr}` : example.adr}`;
   }
-  history.replaceState(null, '', learning ? `#${example.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${example.id}` : location.pathname + location.search);
-  $('#chapter').value = example.chapter;
+  history.replaceState(null, '', freePlay ? '#playground' : learning ? `#${example.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${example.id}` : location.pathname + location.search);
   $('#progress').textContent = `Lesson ${lessonIndex + 1} of ${lessons.length}`;
   $('#lesson').textContent = example.name;
   $('#hint').textContent = example.guide;
   $('#contract-settings').hidden = !example.contractControls;
   contracts.checked = true;
   $('#contract-state').textContent = 'On';
-  $('#run span').textContent = example.checkOnly ? 'Check' : example.testOnly ? 'Test' : 'Run';
-  $('.console').classList.toggle('diagnostics', !!example.checkOnly);
-  $('#previous').disabled = index === 0;
-  $('#next').disabled = index === examples.length - 1;
-  $('#next').textContent = examples[index + 1] && examples[index + 1].chapter !== example.chapter ? 'Next chapter →' : 'Next lesson →';
+  $('#run span').textContent = example.testOnly ? 'Test' : 'Run';
   const choices = $('#choices');
-  const principle = principles.find(item => item.chapter === example.chapter || item.name === example.name);
+  const principle = principles.find(item => item.chapter ? item.chapter === example.chapter : item.name === example.name);
   const inPrinciples = !!principle;
-  choices.classList.toggle('principle-tree', inPrinciples);
-  $('#principle-heading').hidden = !inPrinciples;
+  $('#chapter').value = freePlay ? 'Playground' : inPrinciples ? 'Principles' : 'Tutorials';
+  $('#principle-heading').textContent = inPrinciples ? 'Key language decisions' : 'Language basics';
   for (const group of choices.querySelectorAll('.principle-group')) {
-    group.hidden = !inPrinciples;
-    group.open = group.dataset.principle === principle?.name;
+    group.hidden = group.dataset.section !== $('#chapter').value;
+    group.open = inPrinciples ? group.dataset.principle === principle.name : group.dataset.chapter === example.chapter;
   }
   for (const button of choices.querySelectorAll('button')) {
     const i = Number(button.dataset.index);
     const isPrinciple = examples[i].chapter === 'Principles' || principles.some(item => item.chapter === examples[i].chapter);
-    button.hidden = isPrinciple ? !inPrinciples : examples[i].chapter !== example.chapter;
+    button.hidden = freePlay ? examples[i] !== example : examples[i].chapter === 'Playground' || isPrinciple !== inPrinciples;
     button.setAttribute('aria-pressed', i === index);
   }
+  const sequence = [...choices.querySelectorAll('button')].filter(button => !button.hidden).map(button => examples[Number(button.dataset.index)]);
+  const position = sequence.indexOf(example);
+  $('#previous').disabled = position === 0;
+  $('#next').disabled = position === sequence.length - 1;
+  $('#previous').onclick = () => select(sequence[position - 1]);
+  $('#next').onclick = () => select(sequence[position + 1]);
+  $('#next').textContent = sequence[position + 1] && sequence[position + 1].chapter !== example.chapter ? 'Next chapter →' : 'Next lesson →';
   const active = choices.querySelector(`[data-index="${index}"]`);
   choices.scrollLeft = active.offsetLeft - (choices.clientWidth - active.offsetWidth) / 2;
-  if (learning) choices.scrollTop += active.getBoundingClientRect().top - choices.getBoundingClientRect().top - (choices.clientHeight - active.offsetHeight) / 2;
+  choices.scrollTop += active.getBoundingClientRect().top - choices.getBoundingClientRect().top - (choices.clientHeight - active.offsetHeight) / 2;
   output.textContent = '';
   finish('Ready');
 }
@@ -179,7 +185,6 @@ for (const example of examples) {
   if (example.chapter && example.chapter !== chapter) {
     chapter = example.chapter;
     number = 0;
-    $('#chapter').add(new Option(chapter, chapter));
   } else {
     example.chapter = chapter;
   }
@@ -199,6 +204,7 @@ for (const principle of principles) {
   const group = document.createElement('details');
   group.className = 'principle-group';
   group.dataset.principle = principle.name;
+  group.dataset.section = 'Principles';
   const summary = document.createElement('summary');
   summary.textContent = principle.name;
   group.append(summary);
@@ -207,13 +213,28 @@ for (const principle of principles) {
   }
   $('#choices').append(group);
 }
+for (const name of new Set(examples.map(example => example.chapter))) {
+  if (name === 'Principles' || name === 'Playground' || principles.some(principle => principle.chapter === name)) continue;
+  const group = document.createElement('details');
+  group.className = 'principle-group';
+  group.dataset.chapter = name;
+  group.dataset.section = 'Tutorials';
+  const summary = document.createElement('summary');
+  summary.textContent = name;
+  group.append(summary);
+  for (const example of examples.filter(item => item.chapter === name)) {
+    group.append($(`#choices [data-index="${examples.indexOf(example)}"]`));
+  }
+  $('#choices').append(group);
+}
 function openChapter(name) {
-  select(examples.find(example => example.chapter === (name === 'Principles' ? 'Delegation' : name)));
+  select(examples.find(example => example.chapter === (name === 'Principles' ? 'Delegation' : name === 'Tutorials' ? 'Getting started' : name)));
 }
 $('#chapter').onchange = event => openChapter(event.target.value);
 $('#principles').onclick = () => openChapter('Principles');
 function openLessonLink() {
   if (!location.hash) openChapter('Principles');
+  else if (location.hash === '#playground') openChapter('Playground');
   else if (location.hash === '#delegation' || location.hash === '#trust-but-verify') openChapter(location.hash === '#delegation' ? 'Delegation' : 'Trust but verify');
   else {
     const example = examples.find(item => item.id && location.hash === `#${item.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${item.id}`);
@@ -221,8 +242,6 @@ function openLessonLink() {
   }
 }
 window.addEventListener('hashchange', openLessonLink);
-$('#previous').onclick = () => select(examples[examples.indexOf(selected) - 1]);
-$('#next').onclick = () => select(examples[examples.indexOf(selected) + 1]);
 createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
 $('#explain').onclick = () => explain(editor.state);
@@ -257,7 +276,7 @@ document.addEventListener('keydown', event => {
     run();
   }
 }, true);
-if (location.hash.startsWith('#delegation') || location.hash.startsWith('#trust-but-verify')) openLessonLink();
+if (location.hash === '#playground' || location.hash.startsWith('#delegation') || location.hash.startsWith('#trust-but-verify')) openLessonLink();
 if (!selected) {
   openChapter('Principles');
   run();

@@ -40,10 +40,14 @@
     </section>
     <div class="workspace">
       <section class="examples">
-        <h2><select id="chapter" aria-label="Tutorial chapter"></select></h2>
+        <h2><select id="chapter" aria-label="Learning section">
+          <option>Principles</option>
+          <option>Tutorials</option>
+          <option>Playground</option>
+        </select></h2>
         <details id="lesson-index" open>
           <summary>Choose a lesson <span id="index-progress"></span></summary>
-          <p id="principle-heading" class="eyebrow" hidden>Principles</p>
+          <p id="principle-heading" class="eyebrow">Key language decisions</p>
           <div id="choices" role="group" aria-label="Lessons"></div>
         </details>
       </section>

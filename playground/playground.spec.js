@@ -16,6 +16,7 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Nil & optionals': 'nil\nReady\nfalse', Variables: '120\n180', 'Block scope': '2\n1',
     'It is what it is.': 'Coffee paid for\n' + 'Trying to print the receipt\n'.repeat(3) + 'Printer still offline\nIt is what it is.',
     'May the Type Be With You.': 'nil\nLuke',
+    'Why should a programming language be boring?': 'This meeting could have been a function.',
     'Nothing consequential should be hidden in plain sight.': '3\n2',
     'It’s not procrastination. It’s defer.': 'docs\n["home", "zac"]',
     Conditionals: 'Passed!', 'Logic & choice': 'true\nEnter', Switch: 'Go',
@@ -36,49 +37,62 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Linear search': '1\n-1', 'Reverse a list': '[5, 4, 3, 2, 1]', 'Word counts': '2\n1',
   };
   const choices = page.locator('#choices button');
-  await expect(choices).toHaveCount(Object.keys(answers).length + 3 + 4 + 5);
-  await page.selectOption('#chapter', 'Getting started');
+  await expect(choices).toHaveCount(Object.keys(answers).length + 4 + 5 + 1);
   for (const [name, answer] of Object.entries(answers)) {
-    await expect(page.locator('#lesson')).toHaveText(name);
-    const button = page.locator(`#choices [data-index="${examples.findIndex(example => example.name === name)}"]`);
+    const index = examples.findIndex(example => example.name === name);
+    const chapter = examples.slice(0, index + 1).findLast(example => example.chapter).chapter;
+    await page.selectOption('#chapter', chapter === 'Principles' ? 'Principles' : 'Tutorials');
+    const button = page.locator(`#choices [data-index="${index}"]`);
     const group = button.locator('..');
     if (await group.evaluate(element => element.tagName === 'DETAILS' && !element.open)) {
       await group.locator('summary').click();
     }
     await expect(button).toBeVisible();
+    await button.click();
+    await expect(page.locator('#lesson')).toHaveText(name);
     await page.click('#run');
     await expect(page.locator('#status')).toHaveText('Finished successfully');
     expect(await page.locator('#output').textContent()).toBe(answer + '\n');
-    if (await page.isEnabled('#next')) await page.click('#next');
   }
-  await expect(page.locator('#chapter')).toHaveValue('Delegation');
+  await expect(page.locator('#next')).toBeDisabled();
 });
 
-test('Star Wars checks the current draft without executing it', async ({ page }) => {
-  await page.getByRole('button', { name: 'Explore the seven principles' }).click();
-  await page.locator('.principle-group > summary').filter({ hasText: 'Why should a programming language be boring?' }).click();
-  await page.getByRole('button', { name: 'There is no try' }).click();
-  const output = page.locator('#output');
-  const check = page.getByRole('button', { name: /^Check/ });
-  await check.click();
-  await expect(page.locator('#status')).toHaveText('Compile error');
-  await expect(output).toContainText("There is no 'try'. Only 'begin'.");
-  await page.click('#next');
-  await check.click();
-  await expect(output).toContainText("Did you mean 'pilotName'?");
-  expect(await output.textContent()).toContain('3 warnings.\n\nI have a bad feeling about this.');
-  const fixed = (await page.getByRole('textbox').innerText()).replace('pilotNme', 'pilotName')
-    .replace('retry;', 'retry(1);').replace('rescue {', 'rescue IndexError {');
-  await run(page, fixed);
-  await expect(output).toHaveText('May the Force be with you.');
-  await page.click('#next');
-  await expect(page.locator('#next')).toBeDisabled();
-  await check.click();
-  await expect(page.locator('#status')).toHaveText('Check complete');
-  await expect(output).toHaveText('May the Force be with you.');
-  await page.selectOption('#chapter', 'Getting started');
-  await expect(page.locator('#run')).toContainText('Run');
-});
+for (const width of [1280, 390]) {
+  test(`three sections separate principles, tutorials and a free editor at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('#chapter option')).toHaveText(['Principles', 'Tutorials', 'Playground']);
+    await expect(page.locator('#chapter')).toHaveValue('Principles');
+    await expect(page.locator('#principle-heading')).toHaveText('Key language decisions');
+    await expect(page.locator('#choices summary').filter({ hasText: 'Star Wars' })).toHaveCount(0);
+    await expect(page.locator('#previous')).toBeDisabled();
+    await page.selectOption('#chapter', 'Tutorials');
+    await expect(page.locator('#lesson')).toHaveText('Hello, world!');
+    await expect(page.locator('#previous')).toBeDisabled();
+    await page.locator('#choices summary').filter({ hasText: /^Loops$/ }).click();
+    await page.getByRole('button', { name: 'While', exact: true }).click();
+    await page.click('#run');
+    await expect(page.locator('#output')).toHaveText('3\n2\n1\nLiftoff!\n');
+    await page.click('#next');
+    await expect(page.locator('#lesson')).toHaveText('Counting for');
+    await expect(page.locator('#chapter')).toHaveValue('Tutorials');
+    await page.selectOption('#chapter', 'Playground');
+    await expect(page.getByRole('textbox')).toBeEmpty();
+    await expect(page.locator('#lesson-index')).toBeHidden();
+    await expect(page.locator('#next')).toBeHidden();
+    await expect(page.locator('#lesson-notes')).toBeHidden();
+    await run(page, 'print 6 * 7;');
+    await expect(page.locator('#output')).toHaveText('42');
+    await expect(page.locator('#status')).toHaveText('Finished successfully');
+    await page.selectOption('#chapter', 'Principles');
+    await expect(page.locator('#lesson')).toHaveText('Forward only the methods you choose');
+    await page.selectOption('#chapter', 'Playground');
+    await expect(page.getByRole('textbox')).toHaveText('print 6 * 7;');
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    await page.reload();
+    await expect(page.locator('#chapter')).toHaveValue('Playground');
+    await expect(page.getByRole('textbox')).toBeEmpty();
+  });
+}
 
 async function run(page, source) {
   await page.getByRole('textbox').focus();
@@ -125,7 +139,8 @@ test('contract verification compares the same draft and resets safely', async ({
 });
 
 test('disabling contracts skips promises but keeps mandatory checks and clause validation', async ({ page }) => {
-  await page.selectOption('#chapter', 'Errors & checks');
+  await page.selectOption('#chapter', 'Tutorials');
+  await page.locator('#choices summary').filter({ hasText: 'Errors & checks' }).click();
   await page.getByRole('button', { name: 'Contracts', exact: true }).click();
   const contracts = page.getByRole('checkbox', { name: /^Verify contracts/ });
   for (const enabled of [true, false]) {

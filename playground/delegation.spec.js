@@ -22,7 +22,8 @@ test('the four lessons run in order, including both deliberate assignment errors
     await expect(page.locator('#decision')).toHaveAttribute('href', /0009-add-delegation\.md#/);
     await page.click('#next');
   }
-  await expect(page.locator('#chapter')).toHaveValue('Trust but verify');
+  await expect(page.locator('#chapter')).toHaveValue('Principles');
+  await expect(page.locator('#lesson')).toHaveText('Design by contract');
 });
 
 test('the suggested edits work in each standalone lesson', async ({ page }) => {
@@ -69,7 +70,7 @@ test('chapter links preserve drafts until reload', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#lesson')).toHaveText('Forward only the methods you choose');
   await expect(page.getByRole('button', { name: /Overview/ })).toHaveCount(0);
-  await page.selectOption('#chapter', 'Getting started');
+  await page.selectOption('#chapter', 'Tutorials');
   await page.getByRole('link', { name: 'Learn delegation' }).click();
   await expect(page).toHaveURL(/#delegation\/select-methods$/);
   await page.goBack();

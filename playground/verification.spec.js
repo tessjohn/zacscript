@@ -17,8 +17,8 @@ test('Trust lessons run in real WASM with verification on and off', async ({ pag
     ['Tests passed', '2 passed.\n'],
   ];
   await page.goto('./#trust-but-verify');
-  await expect(page.locator('#principle-heading')).toHaveText('Principles');
-  await expect(page.locator('.principle-group > summary:visible')).toHaveCount(3);
+  await expect(page.locator('#principle-heading')).toHaveText('Key language decisions');
+  await expect(page.locator('.principle-group > summary:visible')).toHaveCount(2);
   await expect(page.getByRole('button', { name: /Overview/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Don’t hide mistakes/ })).toHaveCount(0);
   for (const [i, lesson] of verificationLessons.entries()) {
@@ -67,7 +67,7 @@ test('normal runs ignore documentation and tests skip top-level work', async ({ 
   await expect(page.locator('#run')).toContainText('Test');
   await page.click('#run');
   await expect(page.locator('#output')).toHaveText('2 passed.\n');
-  await page.selectOption('#chapter', 'Getting started');
+  await page.selectOption('#chapter', 'Tutorials');
   await replaceAndRun(page, source.replace('pop(tasks)', 'remove(tasks, 0)'));
   await expect(page.locator('#status')).toHaveText('Finished successfully');
   await expect(page.locator('#output')).toHaveText('Normal execution. No tests were run.\n');

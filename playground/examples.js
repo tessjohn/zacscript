@@ -6,16 +6,10 @@ export const principles = [
   { name: 'Trust but verify', chapter: 'Trust but verify' },
   { name: 'It is what it is.' },
   { name: 'May the Type Be With You.' },
-  { name: 'Why should a programming language be boring?', chapter: 'Star Wars' },
+  { name: 'Why should a programming language be boring?' },
   { name: 'Nothing consequential should be hidden in plain sight.' },
   { name: 'It’s not procrastination. It’s defer.' },
 ];
-
-const countdown = `var pilotName = "Luke";
-for (var i = 3; i > 0; i = i - 1) {
-  print i;
-}
-print "Ready, " + pilotName + "?";`;
 
 export const examples = [
   {
@@ -119,6 +113,11 @@ print pilot;
 pilot = "Luke";
 assert pilot == "Luke", "Wrong pilot!";
 print pilot;`,
+  },
+  {
+    name: 'Why should a programming language be boring?', icon: 'braces',
+    guide: 'Run it. Zac has a proposal for the next meeting. Then change print to pritn: the compiler has a suggestion of its own.',
+    source: `print "This meeting could have been a function.";`,
   },
   {
     name: 'Nothing consequential should be hidden in plain sight.', icon: 'list',
@@ -541,32 +540,8 @@ print counts["milk"];`,
   ...delegationLessons,
   ...verificationLessons,
   {
-    chapter: 'Star Wars', name: 'There is no try', icon: 'braces', checkOnly: true,
-    guide: 'Yoda had a point. Press Check, then replace try with begin and check again. These lessons compile your code without running it.',
-    source: `try {
-  print "Lift the X-wing";
-} rescue KeyError {
-  retry(1);
-}`,
-  },
-  {
-    name: 'A bad feeling', icon: 'repeat', checkOnly: true,
-    guide: 'Press Check to see three warnings. Fix the typo, use retry(1) for one more attempt, and add IndexError after the last rescue.',
-    source: `var pilotName = "Han";
-
-fun launch() {
-  begin {
-    print pilotNme;
-  } rescue KeyError {
-    retry;
-  } rescue {
-    return false;
-  }
-}`,
-  },
-  {
-    name: 'May the Force', icon: 'shield-check', checkOnly: true,
-    guide: 'Press Check for a clean send-off. The compiler never runs the countdown. Misspell pilotName on the last line to see what changes.',
-    source: countdown,
+    chapter: 'Playground', name: 'Your code', icon: 'file-code',
+    guide: 'Write your own Zacscript. Run starts fresh each time. Your draft stays here while you explore lessons, until you reload.',
+    source: '',
   },
 ];
