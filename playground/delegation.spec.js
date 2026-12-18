@@ -5,7 +5,7 @@ import { delegationLessons } from './delegation.js';
 test('the four lessons run in order, including both deliberate assignment errors', async ({ page }) => {
   const outcomes = [
     'Engineer: We discussed the problem for two hours.\nZac (Manager): Ship it by Friday.',
-    'Intern broke production.\nIntern got fired.\nfalse\ntrue\ntrue',
+    'false',
     "Fixed the bug. Modified 86 files.\nTypeError: Field 'engineer' expects Engineer, but Duck has no method debug.",
     "Production restored.\nTypeError: Field 'owner' would make this Team forward to itself.",
   ];
@@ -28,7 +28,7 @@ test('the four lessons run in order, including both deliberate assignment errors
 test('the suggested edits work in each standalone lesson', async ({ page }) => {
   const edits = [
     ['zac.makeDecision();', 'zac.engineer.makeDecision();', 'Engineer: We discussed the problem for two hours.\nEngineer: We need more time.'],
-    ['leader.fire(culprit);', 'print culprit == intern;\nleader.fire(culprit);', 'Intern broke production.\ntrue\nIntern got fired.\nfalse\ntrue\ntrue'],
+    ['this.limit = 100;', 'this.limit = 5000;', 'true'],
     ['quack()', 'debug()', 'Fixed the bug. Modified 86 files.\nQuack.', '\ndebug();'],
     ['sre.owner = product;', 'sre.owner = Engineer();', 'Production restored.\nProduction restored.', '\nproduct.resolveIncident();'],
   ];
@@ -47,12 +47,15 @@ test('the suggested edits work in each standalone lesson', async ({ page }) => {
 test('the Intern comparison runs in Node and fits the narrow lesson view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#delegation/component-state');
+  await page.click('#run');
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.locator('#output')).toHaveText('false\n');
   await page.click('#lesson-comparison summary');
   const source = await page.locator('#comparison-source').textContent();
   const result = execFileSync(process.execPath, ['-e', source], {
     encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' },
   });
-  expect(result).toBe('Leader broke production.\nLeader got fired.\ntrue\ntrue\nfalse\n');
+  expect(result).toBe('true\n');
   await expect(page.locator('#comparison-output')).toHaveText(result.trim());
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
   await page.locator('#lesson-index summary').press('Enter');

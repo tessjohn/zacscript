@@ -36,91 +36,49 @@ zac.makeDecision();`,
   },
   {
     id: 'component-state', name: 'Keep the state with the component',
-    guide: 'The Leader delegates to Zac. Zac delegates to the Intern. The Intern breaks production.',
-    question: 'Who gets fired when the Leader calls leader.fixBug()?',
-    expected: 'Intern broke production.\nIntern got fired.\nfalse\ntrue\ntrue',
-    explanation: 'Inside Intern.fixBug(), this refers to the Intern. Returning this identifies the Intern as the culprit. The last three lines show who remains employed: the Intern, Zac and the Leader, in that order.',
-    rationale: 'Each component owns its state. Forwarding preserves the object the method returns, so firing the Intern leaves Zac’s and the Leader’s employment unchanged.',
-    tryIt: 'Insert print culprit == intern; before the call to fire. You’ll see true.',
+    guide: 'Zac has a bigger limit. He still delegated to the Intern.',
+    question: 'Zac’s limit is 10,000. The Intern’s is 100. Can zac.approve(5000) succeed?',
+    expected: 'false',
+    explanation: 'zac.approve(5000) forwards to the Intern. Inside approve, this is the Intern, so this.limit is 100, not Zac’s 10,000. Neither object’s limit changes.',
+    rationale: 'A component should use its own state. Forwarding the job doesn’t lend the Intern Zac’s larger limit. The same method behaves the same way whether called through zac.approve(5000) or zac.intern.approve(5000).',
+    tryIt: 'Change only the Intern’s limit from 100 to 5000. Run again: true. Zac’s limit stays 10,000.',
     adr: 'this-is-forwarding',
     source: `class Intern {
   init() {
-    this.name = "Intern";
-    this.employed = true;
+    this.limit = 100;
   }
 
-  fixBug() {
-    print this.name + " broke production.";
-    return this;
+  approve(amount) {
+    return amount <= this.limit;
   }
 }
 
 class Zac {
-  delegate intern: Intern (fixBug);
+  delegate intern: Intern (approve);
 
   init(intern) {
     this.intern = intern;
-    this.name = "Zac";
-    this.employed = true;
+    this.limit = 10000;
   }
 }
 
-class Leader {
-  delegate zac: Zac (fixBug);
+var zac = Zac(Intern());
 
-  init(zac) {
-    this.zac = zac;
-    this.name = "Leader";
-    this.employed = true;
-  }
-
-  fire(employee) {
-    employee.employed = false;
-    print employee.name + " got fired.";
-  }
-}
-
-var intern = Intern();
-var zac = Zac(intern);
-var leader = Leader(zac);
-
-var culprit = leader.fixBug();
-leader.fire(culprit);
-
-print intern.employed;
-print zac.employed;
-print leader.employed;`,
+print zac.approve(5000); // false`,
     comparison: {
       source: `const intern = {
-  name: "Intern",
-  employed: true,
+  limit: 100,
 
-  fixBug() {
-    console.log(this.name + " broke production.");
-    return this;
+  approve(amount) {
+    return amount <= this.limit;
   }
 };
 
 const zac = Object.create(intern);
-zac.name = "Zac";
-zac.employed = true;
+zac.limit = 10000;
 
-const leader = Object.create(zac);
-leader.name = "Leader";
-leader.employed = true;
-
-leader.fire = function(employee) {
-  employee.employed = false;
-  console.log(employee.name + " got fired.");
-};
-
-const culprit = leader.fixBug();
-leader.fire(culprit);
-
-console.log(intern.employed);
-console.log(zac.employed);
-console.log(leader.employed);`,
-      expected: 'Leader broke production.\nLeader got fired.\ntrue\ntrue\nfalse',
+console.log(zac.approve(5000)); // true`,
+      expected: 'true',
     },
   },
   {
