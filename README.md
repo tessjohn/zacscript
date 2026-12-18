@@ -143,6 +143,8 @@ Fix all three and check again.
 
 Open **Star Wars** in the [Zacscript Playground](https://tessjohn.github.io/zacscript/) and press **Check** in each lesson. Try changing the code. The compiler writes the punchlines.
 
+## 6. Nothing consequential should be hidden in plain sight.
+
 ## Get started
 
 With Go 1.27 or newer, save this as `greet.zac` in the repository root. The `///` line is both an example for the next reader and a test they can run.

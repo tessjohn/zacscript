@@ -32,6 +32,7 @@ type parser struct {
 	previous       Token
 	vm             *VM
 	lint           *globalLint
+	effects        *mutationAnalysis
 	report         func(sourceSpan, string)
 	statementStart Token
 	lookupScope    []string // Shared immutable prefixes of consecutive unresolved references.
@@ -162,6 +163,10 @@ func compile(source string, chunk *Chunk, vm *VM, lint *globalLint) bool {
 }
 
 func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, report func(sourceSpan, string)) bool {
+	return compileSource(source, chunk, vm, lint, report, nil)
+}
+
+func compileSource(source string, chunk *Chunk, vm *VM, lint *globalLint, report func(sourceSpan, string), effects *mutationAnalysis) bool {
 	if uint64(len(source)) > math.MaxUint32 {
 		const message = "Source exceeds the 32-bit source offset limit."
 		if report != nil {
@@ -172,13 +177,13 @@ func compileWithReporter(source string, chunk *Chunk, vm *VM, lint *globalLint, 
 		return false
 	}
 	chunk.source = newSourceFile(vm.sourcePath, source)
-	if !vm.excerpts {
+	if !vm.excerpts && effects == nil {
 		chunk.source.text = ""
 	}
 	vm.compiling = chunk
 	defer func() { vm.compiling = nil }()
 	p := parser{functionCompiler: &functionCompiler{chunk: chunk}, scanner: NewScanner(source), vm: vm, lint: lint,
-		report:       report,
+		report: report, effects: effects,
 		knownClasses: make(map[string]*ObjClass), pendingConstants: make(map[string]Value), definedGlobals: make(map[string]bool),
 		exceptions: make(map[string]bool), globalUses: make(map[string]bool),
 		pendingGlobalTypes: make(map[string]staticType), classDelegates: make(map[string][]delegateSpec)}
@@ -318,6 +323,9 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 		p.locals[0].name = "this" // Methods receive their instance in slot zero.
 		p.locals[0].typ = staticType{kind: typeInstance, name: p.className}
 	}
+	if p.effects != nil {
+		defer p.effects.enter(name, method, p.className, enclosing.scopeDepth)()
+	}
 	defer func() {
 		p.functionCompiler = enclosing
 		if len(function.sources) != 0 {
@@ -359,6 +367,11 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 	}
 	if !single {
 		p.consume(TokenRightParen, "Expect ')' after parameters.")
+	}
+	if p.effects != nil {
+		for i, param := range sig.params {
+			p.effects.current.locals[i+1] = mutationRef{name: param.name, parameter: i + 1}
+		}
 	}
 	if arrow {
 		p.consume(TokenArrow, "Expect '=>' after parameters.")
@@ -537,7 +550,11 @@ func (p *parser) varDeclarationNamed(name Token) {
 	readsBefore := p.globalReads
 	if p.match(TokenEqual) {
 		p.expected = declared
+		start := p.current.start
 		p.parsePrecedence(precAssignment)
+		if p.effects != nil && p.scopeDepth > 0 {
+			p.effects.bind(len(p.locals)-1, name.Lexeme, start)
+		}
 	} else {
 		p.chunk.Write(OpNil, name.Line)
 		p.exprType = staticType{kind: typeNil}
@@ -965,6 +982,9 @@ func (p *parser) declareLocal(name Token) bool {
 		return false
 	}
 	p.locals = append(p.locals, local{name: name.Lexeme, depth: p.scopeDepth})
+	if p.effects != nil {
+		delete(p.effects.current.locals, len(p.locals)-1)
+	}
 	return true
 }
 
@@ -1531,6 +1551,9 @@ func (p *parser) parsePrecedence(minimum precedence) {
 		p.variable(canAssign)
 	} else if p.previous.Type == TokenLeftBracket {
 		p.listLiteral(expected)
+		if p.effects != nil {
+			p.effects.refs[start] = mutationRef{fresh: true}
+		}
 	} else if p.previous.Type == TokenThis {
 		if p.classDepth == 0 {
 			p.errorAt(p.previous, "Can't use 'this' outside of a class.")
@@ -1564,6 +1587,9 @@ func (p *parser) parsePrecedence(minimum precedence) {
 		case TokenLeftBracket:
 			p.subscript(start, canAssign)
 		default:
+			if p.effects != nil {
+				delete(p.effects.refs, start)
+			}
 			rule.infix(p)
 		}
 	}
@@ -1673,6 +1699,9 @@ func (p *parser) namedVariable(name Token, canAssign bool) {
 		typ = p.globalType(name.Lexeme)
 	}
 	opcode := get
+	if p.effects != nil {
+		p.effects.variable(name, slot, canAssign && isAssignment(p.current.Type))
+	}
 	if canAssign && isAssignment(p.current.Type) {
 		readsBefore := p.globalReads
 		if slot >= 0 {
@@ -1787,6 +1816,9 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 		p.globalReads++
 	}
 	if opcode == OpDefineGlobal {
+		if p.effects != nil {
+			p.effects.definitions[name.Lexeme]++
+		}
 		if _, ok := p.globalConstant(name.Lexeme); ok {
 			p.errorAt(name, "Can't redeclare constant '"+name.Lexeme+"'.")
 			return
@@ -1917,7 +1949,11 @@ func (p *parser) literal() {
 }
 
 func (p *parser) grouping() {
+	open, inner := p.previous.start, p.current.start
 	p.parsePrecedence(precAssignment)
+	if p.effects != nil {
+		p.effects.refs[open] = p.effects.refs[inner]
+	}
 	p.consume(TokenRightParen, "Expect ')' after expression.")
 }
 
@@ -1930,6 +1966,9 @@ func (p *parser) call(start int) {
 	count, types, starts := p.argumentList(callee)
 	if p.panicMode {
 		return
+	}
+	if p.effects != nil && p.clause == "" {
+		p.effects.call(sourceSpan{start, p.previous.end}, starts, "", "")
 	}
 	p.chunk.span = sourceSpan{start, p.previous.end}
 	if p.deferStart != 0 && start == p.deferStart && p.current.Type == TokenSemicolon {
@@ -2061,12 +2100,18 @@ func (p *parser) dot(start int, canAssign bool) {
 		}
 		p.assignmentValue(staticType{})
 		short, long = OpSetProperty, OpSetPropertyLong
+		if p.effects != nil {
+			p.effects.write(sourceSpan{start, name.end}, "."+name.Lexeme)
+		}
 		if receiver.kind == typeInstance && !receiver.nilable {
 			p.checkDelegateField(receiver.name, name)
 		}
 	} else if p.clause == "" && (p.deferStart == 0 || start != p.deferStart) && p.match(TokenLeftParen) {
-		count, _, _ := p.argumentList()
+		count, _, starts := p.argumentList()
 		if !p.panicMode {
+			if p.effects != nil {
+				p.effects.call(sourceSpan{start, p.previous.end}, starts, receiver.name, name.Lexeme)
+			}
 			p.chunk.span = sourceSpan{start, p.previous.end}
 			p.emitNameInstruction(OpInvoke, OpInvokeLong, name)
 			p.chunk.Write(byte(count), p.previous.Line)
@@ -2074,6 +2119,9 @@ func (p *parser) dot(start int, canAssign bool) {
 		p.exprType = staticType{}
 		return
 	} else {
+		if p.effects != nil {
+			p.effects.extend(start, "."+name.Lexeme)
+		}
 		p.exprType = staticType{}
 	}
 	if !p.panicMode {
@@ -2160,12 +2208,18 @@ func (p *parser) subscript(receiverStart int, canAssign bool) {
 		}
 		p.assignmentValue(item)
 		opcode = OpSetIndex
+		if p.effects != nil {
+			p.effects.write(sourceSpan{receiverStart, closeBracket.end}, "[]")
+		}
 		if accepts(item, p.exprType) == verdictNo {
 			p.ruleError(valueStart, listItemMessage(item, p.exprType.String()))
 		}
 	} else if p.clause == "" && (p.deferStart == 0 || receiverStart != p.deferStart) && p.match(TokenLeftParen) {
-		count, _, _ := p.argumentList()
+		count, _, starts := p.argumentList()
 		if !p.panicMode {
+			if p.effects != nil {
+				p.effects.call(sourceSpan{receiverStart, p.previous.end}, starts, "", "[]")
+			}
 			p.chunk.span = sourceSpan{receiverStart, p.previous.end}
 			p.chunk.Write(OpInvokeIndex, closeBracket.Line)
 			p.chunk.Write(byte(count), p.previous.Line)
@@ -2173,6 +2227,9 @@ func (p *parser) subscript(receiverStart int, canAssign bool) {
 		p.exprType = staticType{}
 		return
 	} else {
+		if p.effects != nil {
+			p.effects.extend(receiverStart, "[]")
+		}
 		p.exprType = item
 	}
 	if !p.panicMode {

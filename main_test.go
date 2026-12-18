@@ -493,6 +493,11 @@ xs[-1];
 		fmt.Fprintf(&wideFunction, "var v%d = %d; ", i, i)
 	}
 	wideFunction.WriteString("v255 = v256 + 1; return a * 1000 + b * 100 + v255 + v256; } print 10 + wide(2, 3);\n")
+	mutations := filepath.Join(dir, "scores.zac")
+	if err := os.WriteFile(mutations, []byte("fun adjust(xs) { xs[0] = 9; }\nvar scores = [1];\nadjust(scores);\nprint scores;"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	mutationJSON := fmt.Sprintf(`{"schemaVersion":1,"entries":[{"expression":"adjust(scores)","location":{"file":%q,"line":3,"column":1},"effects":[{"kind":"mutation","certainty":"possible","target":"scores","path":"[]","argument":1,"indirect":true,"origin":{"file":%q,"line":1,"column":18}}]}]}`+"\n", mutations, mutations)
 	parameters, arguments := make([]string, 256), make([]string, 256)
 	for i := range parameters {
 		parameters[i], arguments[i] = fmt.Sprintf("p%d", i), fmt.Sprint(i+1)
@@ -505,6 +510,12 @@ xs[-1];
 		stdout     string
 		stderrPart string
 	}{
+		{"mutate normally", []string{mutations}, "", 0, "[9]\n", ""},
+		{"explain without executing", []string{"-explain", mutations + ":3"}, "", 0, mutations + ":3:1  adjust(scores)\n  May modify scores (" + mutations + ":1:18)\n", ""},
+		{"mutation JSON", []string{"-explain", "-json", mutations + ":3"}, "", 0, mutationJSON, ""},
+		{"trailing JSON", []string{"--explain", mutations + ":3", "--json"}, "", 0, mutationJSON, ""},
+		{"JSON compile error", []string{"-explain", "-json", broken}, "", 65, "", "[line 1] Error: Unexpected character."},
+		{"JSON needs explain", []string{"-json", mutations}, "", 64, "", "Usage:"},
 		{"REPL EOF", nil, "", 0, "> \n", ""},
 		{"REPL ignores blank and comment-only lines", nil, "\n \t\r\n// comment\n2\n", 0, "> > > > 2\n> \n", ""},
 		{"REPL final comment without newline", nil, "// comment", 0, "> \n", ""},

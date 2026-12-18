@@ -4,10 +4,12 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -17,6 +19,8 @@ func main() {
 	lint := flags.Bool("lint", false, "warn about risky rescues, undefined globals and ambiguous forwarding in script files")
 	test := flags.Bool("test", false, "run the file's /// assert tests instead of the file")
 	check := flags.Bool("check", false, "compile a script without running it")
+	explain := flags.Bool("explain", false, "explain possible mutations without running the script")
+	asJSON := flags.Bool("json", false, "write -explain results as JSON")
 	emitGo := flags.Bool("emit-go", false, "write standalone Go source for the experimental numeric subset")
 	debug := flags.Bool("debug", false, "enable development checks and source excerpts")
 	contracts := flags.Bool("contracts", false, "check require and ensure (default on with -debug or -test)")
@@ -24,6 +28,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Usage: zacscript [-trace] [-lint] [-debug] [-contracts=true|false] [path]")
 		fmt.Fprintln(os.Stderr, "       zacscript -test [-trace] [-contracts=true|false] path")
 		fmt.Fprintln(os.Stderr, "       zacscript -check [-lint] [-contracts=true|false] path")
+		fmt.Fprintln(os.Stderr, "       zacscript -explain [-json] path[:line]")
 		fmt.Fprintln(os.Stderr, "       zacscript -emit-go path")
 		flags.PrintDefaults()
 	}
@@ -42,6 +47,16 @@ func main() {
 		}
 	})
 	switch {
+	case *explain:
+		trailingJSON := flags.NArg() == 2 && (flags.Arg(1) == "-json" || flags.Arg(1) == "--json")
+		if (!trailingJSON && flags.NArg() != 1) || *check || *lint || *test || *emitGo || *trace || *debug {
+			flags.Usage()
+			os.Exit(64)
+		}
+		os.Exit(explainFile(&vm, flags.Arg(0), *asJSON || trailingJSON))
+	case *asJSON:
+		flags.Usage()
+		os.Exit(64)
 	case *emitGo && (flags.NArg() != 1 || flags.NFlag() != 1):
 		flags.Usage()
 		os.Exit(64)
@@ -63,6 +78,70 @@ func main() {
 		flags.Usage()
 		os.Exit(64)
 	}
+}
+
+func explainFile(vm *VM, path string, asJSON bool) int {
+	line := 0
+	if i := strings.LastIndexByte(path, ':'); i > 0 {
+		if n, err := strconv.Atoi(path[i+1:]); err == nil {
+			if n < 1 {
+				fmt.Fprintln(os.Stderr, "Expected a positive line number.")
+				return 64
+			}
+			path, line = path[:i], n
+		}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Could not read file %q: %v\n", path, err)
+		return 74
+	}
+	vm.sourcePath = path
+	var chunk Chunk
+	source := string(data)
+	analysis := newMutationAnalysis()
+	if !compileSource(source, &chunk, vm, nil, nil, analysis) {
+		return 65
+	}
+	entries := analysis.explanations(chunk.source)
+	if line != 0 {
+		selected := entries[:0]
+		for _, e := range entries {
+			if e.Location.Line == line {
+				selected = append(selected, e)
+			}
+		}
+		entries = selected
+	}
+	if asJSON {
+		report := struct {
+			SchemaVersion int           `json:"schemaVersion"`
+			Entries       []explanation `json:"entries"`
+		}{1, entries}
+		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 74
+		}
+		return 0
+	}
+	if len(entries) == 0 {
+		fmt.Println("No calls or functions here.")
+	}
+	for _, e := range entries {
+		fmt.Printf("%s:%d:%d  %s\n", path, e.Location.Line, e.Location.Column, e.Expression)
+		if len(e.Effects) == 0 {
+			fmt.Println("  No mutation detected.")
+		}
+		for _, effect := range e.Effects {
+			if effect.Kind == "unknown" {
+				fmt.Printf("  Unknown effects: %s", effect.Reason)
+			} else {
+				fmt.Printf("  May modify %s%s", effect.Target, strings.TrimSuffix(effect.Path, "[]"))
+			}
+			fmt.Printf(" (%s:%d:%d)\n", effect.Origin.File, effect.Origin.Line, effect.Origin.Column)
+		}
+	}
+	return 0
 }
 
 func repl(vm *VM) {

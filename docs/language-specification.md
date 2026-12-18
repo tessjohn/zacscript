@@ -1275,11 +1275,12 @@ Put flags before the script path: `go run . -lint example.zac` or `go run . -tra
 
 - `-trace` shows the stack and instructions before execution.
 - `-check` compiles one file without running or editing it. Combine with `-lint` for static warnings. Runtime forwarding warnings require execution. `-check` and `-test` cannot be combined.
+- `-explain path[:line]` reports possible mutations at functions and calls without executing the script. For example, `go run . -explain testdata/contracts.zac:41` traces `undo(edits)` to `pop(xs)` on line 26. Add `-json` for [structured results and limits](adr/0030-explain-mutation.md). No mutation detected does not guarantee purity.
 - `-contracts` enables [function contracts](#function-contracts). `-debug` and `-test` enable them by default. An explicit `-contracts=false` takes precedence in either flag order.
 - `-lint` adds advisory undefined-global warnings for successfully compiled files, sometimes suggesting a similar name. It also warns about ambiguous forwarded names when class declarations execute. It does not stop execution, change name resolution, check receiver types or apply to interactive input.
 - `-test` runs a file's `///` tests instead of the file (see [Tests](#tests)). It needs a file path and ignores `-lint`.
 - `-h` or `-help` displays help successfully.
-- Options stop being parsed at the first positional path.
+- Options stop being parsed at the first positional path, except that `-explain` also accepts `-json` immediately after the path.
 
 When `-lint` emits warnings, the CLI prints their total once, followed by “I have a bad feeling about this.” A successful `-check` with no warnings prints “May the Force be with you.” Both messages go to standard error and leave program output and exit codes unchanged.
 

@@ -5,6 +5,9 @@ import "fmt"
 func (p *parser) useStatement() {
 	keyword := p.previous
 	p.parsePrecedence(precAssignment)
+	if p.effects != nil {
+		p.effects.call(sourceSpan{keyword.start, p.previous.end}, nil, "", "acquire/release")
+	}
 	if p.exprType.known() && p.exprType.kind != typeInstance {
 		p.ruleError(keyword, "'use' requires a manager with acquire() and release(error).")
 	}
