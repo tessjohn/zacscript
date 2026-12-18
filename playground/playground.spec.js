@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { examples } from './examples.js';
+import { verificationLessons } from './verification.js';
 
 test.beforeEach(async ({ page }) => {
   // The preview portal may reject nested worker script requests.
@@ -12,11 +14,8 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Hello, world!': 'Hello, world!\nHello, Ada!\nHello, Linus!\nHello, Grace!',
     Numbers: '11\n12.5\n4.5', Strings: 'Hi, Zac!\nfalse', Booleans: 'true\nfalse\nfalse',
     'Nil & optionals': 'nil\nReady\nfalse', Variables: '120\n180', 'Block scope': '2\n1',
-    'No inheritance. Just delegation.': '50\n50',
-    'Trust but verify.': '50',
     'It is what it is.': 'Coffee paid for\n' + 'Trying to print the receipt\n'.repeat(3) + 'Printer still offline\nIt is what it is.',
     'May the Type Be With You.': 'nil\nLuke',
-    'Why should a programming language be boring?': '3\n2\n1\nReady, Luke?',
     'Nothing consequential should be hidden in plain sight.': '3\n2',
     'It’s not procrastination. It’s defer.': 'docs\n["home", "zac"]',
     Conditionals: 'Passed!', 'Logic & choice': 'true\nEnter', Switch: 'Go',
@@ -37,10 +36,16 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Linear search': '1\n-1', 'Reverse a list': '[5, 4, 3, 2, 1]', 'Word counts': '2\n1',
   };
   const choices = page.locator('#choices button');
-  await expect(choices).toHaveCount(Object.keys(answers).length + 3 + 4);
+  await expect(choices).toHaveCount(Object.keys(answers).length + 3 + 4 + 5);
+  await page.selectOption('#chapter', 'Getting started');
   for (const [name, answer] of Object.entries(answers)) {
     await expect(page.locator('#lesson')).toHaveText(name);
-    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    const button = page.locator(`#choices [data-index="${examples.findIndex(example => example.name === name)}"]`);
+    const group = button.locator('..');
+    if (await group.evaluate(element => element.tagName === 'DETAILS' && !element.open)) {
+      await group.locator('summary').click();
+    }
+    await expect(button).toBeVisible();
     await page.click('#run');
     await expect(page.locator('#status')).toHaveText('Finished successfully');
     expect(await page.locator('#output').textContent()).toBe(answer + '\n');
@@ -51,8 +56,8 @@ test('the bundled interpreter runs every example', async ({ page }) => {
 
 test('Star Wars checks the current draft without executing it', async ({ page }) => {
   await page.getByRole('button', { name: 'Explore the seven principles' }).click();
-  await page.getByRole('button', { name: 'Why should a programming language be boring?' }).click();
-  await page.getByRole('button', { name: 'Open Star Wars' }).click();
+  await page.locator('.principle-group > summary').filter({ hasText: 'Why should a programming language be boring?' }).click();
+  await page.getByRole('button', { name: 'There is no try' }).click();
   const output = page.locator('#output');
   const check = page.getByRole('button', { name: /^Check/ });
   await check.click();
@@ -81,6 +86,66 @@ async function run(page, source) {
   await page.keyboard.insertText(source);
   await page.keyboard.press('Control+Enter');
 }
+
+test('contract verification compares the same draft and resets safely', async ({ page }) => {
+  await page.click('#principles');
+  await page.locator('.principle-group > summary').filter({ hasText: 'Trust but verify' }).click();
+  await page.getByRole('button', { name: /Design by contract/ }).click();
+  const contracts = page.getByRole('checkbox', { name: /^Verify contracts/ });
+  await expect(contracts).toBeChecked();
+  const source = verificationLessons[0].source;
+  await run(page, source + '\npool.allocate(30);\nprint pool.available;');
+  await expect(page.locator('#status')).toHaveText('Runtime error');
+  await expect(page.locator('#output')).toContainText('require size <= this.available');
+  const draft = await page.getByRole('textbox').innerText();
+  await contracts.uncheck();
+  await expect(page.getByRole('textbox')).toHaveText(draft, { useInnerText: true });
+  await expect(page.locator('#output')).toBeEmpty();
+  await expect(page.locator('#status')).toHaveText('Ready');
+  await page.click('#run');
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.locator('#output')).toHaveText('40\n100\n20\n-10\n');
+  await page.click('#next');
+  await expect(contracts).toBeChecked();
+  await page.click('#previous');
+  await expect(contracts).toBeChecked();
+  await page.click('#reset');
+  await page.click('#run');
+  await expect(page.locator('#output')).toHaveText('40\n100\n20\n');
+  await run(page, 'print 1; while (true) {}');
+  await expect(page.locator('#output')).toHaveText('1');
+  await contracts.focus();
+  await page.keyboard.press('Space');
+  await expect(contracts).not.toBeChecked();
+  await expect(page.locator('#status')).toHaveText('Ready');
+  await expect(page.locator('#output')).toBeEmpty();
+  await run(page, 'print 2;');
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.locator('#output')).toHaveText('2');
+});
+
+test('disabling contracts skips promises but keeps mandatory checks and clause validation', async ({ page }) => {
+  await page.selectOption('#chapter', 'Errors & checks');
+  await page.getByRole('button', { name: 'Contracts', exact: true }).click();
+  const contracts = page.getByRole('checkbox', { name: /^Verify contracts/ });
+  for (const enabled of [true, false]) {
+    await contracts.setChecked(enabled);
+    await run(page, 'fun double(n: num): num { ensure result == n * 2; return n * 2 + 1; } print double(6);');
+    await expect(page.locator('#status')).toHaveText(enabled ? 'Runtime error' : 'Finished successfully');
+    if (enabled) await expect(page.locator('#output')).toContainText('ensure result == n * 2');
+    else await expect(page.locator('#output')).toHaveText('13');
+    for (const [source, status, message] of [
+      ['assert false, "Still checked";', 'Runtime error', 'Assertion failed: Still checked.'],
+      ['var data = HashMap(); data["count"] = "wrong"; var count: num = data["count"];', 'Runtime error', 'count is num, so it cannot hold str.'],
+      ['var xs = [1, 2, 3]; print xs[3];', 'Runtime error', 'List index 3 is out of range'],
+      ['fun take(xs) { ensure pop(xs) != nil; return 1; } print take([1]);', 'Compile error', 'Contracts can read only parameters, this, constants and built-in queries.'],
+    ]) {
+      await run(page, source);
+      await expect(page.locator('#status')).toHaveText(status);
+      await expect(page.locator('#output')).toContainText(message);
+    }
+  }
+});
 
 test('diagnostics, interruption and fresh runs', async ({ page }) => {
   const output = page.locator('#output');
@@ -162,6 +227,6 @@ test('drafts stay local and disappear on reload', async ({ page }) => {
     expect(JSON.stringify(request.headers())).not.toContain('private-draft-72692');
   }
   await page.reload();
-  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.locator('#status')).toHaveText('Ready');
   await expect(page.getByRole('textbox')).not.toContainText('private-draft-72692');
 });

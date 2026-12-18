@@ -1,4 +1,15 @@
 import { delegationLessons } from './delegation.js';
+import { verificationLessons } from './verification.js';
+
+export const principles = [
+  { name: 'Delegation', chapter: 'Delegation' },
+  { name: 'Trust but verify', chapter: 'Trust but verify' },
+  { name: 'It is what it is.' },
+  { name: 'May the Type Be With You.' },
+  { name: 'Why should a programming language be boring?', chapter: 'Star Wars' },
+  { name: 'Nothing consequential should be hidden in plain sight.' },
+  { name: 'It’s not procrastination. It’s defer.' },
+];
 
 const countdown = `var pilotName = "Luke";
 for (var i = 3; i > 0; i = i - 1) {
@@ -78,45 +89,7 @@ print minutes * MINUTE;`,
 print level;`,
   },
   {
-    chapter: 'Principles', name: 'No inheritance. Just delegation.', icon: 'layers',
-    guide: 'Zac is very good at delegation. So is my car. I ask the car for another 10 km/h. The car asks the engine. Run it and you’ll see 50 twice. The second time, I asked the engine directly.',
-    relatedChapter: 'Delegation',
-    source: `class Engine {
-  init(speed) { this.speed = speed; }
-  accelerate(by) {
-    this.speed = this.speed + by;
-    return this.speed;
-  }
-}
-class Car {
-  delegate engine: Engine (accelerate);
-  init(engine) { this.engine = engine; }
-}
-
-var engine = Engine(40);
-var car = Car(engine);
-print car.accelerate(10);
-print engine.speed;`,
-  },
-  {
-    name: 'Trust but verify.', icon: 'shield-check',
-    guide: 'I delegated the checking to Zacscript. I owe the engine a positive number. It owes me two things: the extra 10 km/h and an honest answer. Run prints 50. Add 5 instead of by and the first ensure fails. Put by back but return 45 and the second one fails.',
-    source: `class Engine {
-  init(speed) { this.speed = speed; }
-  accelerate(by: num): num {
-    require by > 0;
-    ensure this.speed == old(this.speed) + by;
-    ensure result == this.speed;
-
-    this.speed = this.speed + by;
-    return this.speed;
-  }
-}
-
-print Engine(40).accelerate(10);`,
-  },
-  {
-    name: 'It is what it is.', icon: 'repeat',
+    chapter: 'Principles', name: 'It is what it is.', icon: 'repeat',
     guide: 'Please don’t charge me for three coffees. Only the printer gets a retry. You’ll see one payment, three attempts and still no receipt. Before I can say “It is what it is,” I have to say what it is. Here, it’s PrinterOffline.',
     source: `exception PrinterOffline;
 
@@ -146,12 +119,6 @@ print pilot;
 pilot = "Luke";
 assert pilot == "Luke", "Wrong pilot!";
 print pilot;`,
-  },
-  {
-    name: 'Why should a programming language be boring?', icon: 'braces',
-    guide: 'Run counts down from 3 and asks “Ready, Luke?” Now open Star Wars and press Check in “May the Force”. Same code. No countdown. The compiler wishes you luck. Try “There is no try” to see what it thinks of try.',
-    source: countdown,
-    relatedChapter: 'Star Wars',
   },
   {
     name: 'Nothing consequential should be hidden in plain sight.', icon: 'list',
@@ -474,8 +441,8 @@ assert answer == 4, "Check the sum";
 print "Passed";`,
   },
   {
-    name: 'Contracts', icon: 'shield-check',
-    guide: 'The playground checks contracts like the CLI with -contracts. Use require for inputs and ensure for results. Try passing zero.',
+    name: 'Contracts', icon: 'shield-check', contractControls: true,
+    guide: 'Use require for the caller’s obligations and ensure for the implementation’s promises. Verification is on by default. Try passing zero, then switch verification off and run the same code again. The obligation still applies even when no check reports the mistake.',
     source: `fun double(n: num): num {
   require n > 0;
   ensure result == n * 2;
@@ -572,6 +539,7 @@ print counts["tea"];
 print counts["milk"];`,
   },
   ...delegationLessons,
+  ...verificationLessons,
   {
     chapter: 'Star Wars', name: 'There is no try', icon: 'braces', checkOnly: true,
     guide: 'Yoda had a point. Press Check, then replace try with begin and check again. These lessons compile your code without running it.',

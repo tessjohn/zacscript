@@ -2,6 +2,8 @@ self.onmessage = async ({ data }) => {
   try {
     self.source = data.source;
     self.checkOnly = data.checkOnly;
+    self.testOnly = data.testOnly;
+    self.contractsEnabled = data.contractsEnabled !== false;
     const go = createRuntime();
     const decoder = new TextDecoder();
     let remaining = 64 * 1024;

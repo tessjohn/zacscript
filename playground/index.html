@@ -28,7 +28,10 @@
     <section id="guide">
       <div aria-live="polite"><h2><span id="progress"></span><span id="lesson"></span></h2>
         <p id="hint"></p>
-        <button id="related" hidden></button>
+        <div id="contract-settings" hidden>
+          <label for="contracts"><input id="contracts" type="checkbox" checked aria-describedby="contract-help">Verify contracts <span id="contract-state">On</span></label>
+          <p id="contract-help">Contracts verify behaviour. They don’t implement it. Types, assertions and bounds checks stay active in either mode.</p>
+        </div>
       </div>
       <div class="steps">
         <button id="previous" aria-label="Previous lesson">←</button>
@@ -40,6 +43,7 @@
         <h2><select id="chapter" aria-label="Tutorial chapter"></select></h2>
         <details id="lesson-index" open>
           <summary>Choose a lesson <span id="index-progress"></span></summary>
+          <p id="principle-heading" class="eyebrow" hidden>Principles</p>
           <div id="choices" role="group" aria-label="Lessons"></div>
         </details>
       </section>

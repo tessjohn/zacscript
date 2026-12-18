@@ -43,8 +43,14 @@ func main() {
 		js.Global().Set("analyzeDraft", js.FuncOf(analyzeDraft))
 		select {}
 	}
-	vm := VM{sourcePath: "main.zac", excerpts: true, Contracts: true}
+	vm := VM{sourcePath: "main.zac", excerpts: true, Contracts: !js.Global().Get("contractsEnabled").Equal(js.ValueOf(false))}
 	source := js.Global().Get("source").String()
+	if js.Global().Get("testOnly").Truthy() {
+		if code := runDocTests(source, "main.zac", vm); code != 0 {
+			os.Exit(code)
+		}
+		return
+	}
 	if js.Global().Get("checkOnly").Truthy() {
 		if !vm.checkSource(source, &globalLint{declarations: make(map[string]struct{})}) {
 			os.Exit(65)

@@ -8,7 +8,7 @@ import {
   createIcons, ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable,
 } from 'lucide';
-import { examples } from './examples.js';
+import { examples, principles } from './examples.js';
 import { analyze, loadModule, sourceWithinLimit } from './analysis.js';
 import { explain } from './explain.js';
 import './style.css';
@@ -16,6 +16,7 @@ import './style.css';
 const $ = selector => document.querySelector(selector);
 const output = $('#output');
 const status = $('#status');
+const contracts = $('#contracts');
 const keywords = 'fun return print var const if else for in while next break class this nil true false begin rescue raise assert switch case default and or retry ignore exception delegate use as defer require ensure'.split(' ');
 const builtins = 'filter map reduce find any all sortBy groupBy mapKeys mapValues hasField delete clock str HashMap has len push pop insert remove'.split(' ');
 const keyword = new RegExp(`(?:${keywords.join('|')})\\b`);
@@ -73,7 +74,9 @@ async function run() {
     return finish('Source exceeds 64 KiB.', 'error');
   }
   const checkOnly = !!selected.checkOnly;
-  const action = checkOnly ? 'Checking…' : 'Running…';
+  const testOnly = !!selected.testOnly;
+  const contractsEnabled = contracts.checked;
+  const action = checkOnly ? 'Checking…' : testOnly ? 'Testing…' : 'Running…';
   status.textContent = module ? action : 'Loading interpreter…';
   status.className = '';
   $('#run').hidden = true;
@@ -89,13 +92,14 @@ async function run() {
       if (worker !== current) return;
       if (data.text) output.append(data.text);
       else if (data.error) finish(data.error, 'error');
-      else if (data.code === 0) finish(checkOnly ? 'Check complete' : 'Finished successfully', 'success');
+      else if (data.code === 0) finish(checkOnly ? 'Check complete' : testOnly ? 'Tests passed' : 'Finished successfully', 'success');
+      else if (testOnly && data.code === 1) finish('Tests failed', 'error');
       else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
     };
     module ??= await loadModule();
     if (worker !== current) return;
     status.textContent = action;
-    current.postMessage({ module, source, checkOnly });
+    current.postMessage({ module, source, checkOnly, testOnly, contractsEnabled });
     deadline = setTimeout(() => {
       if (worker === current) finish('Timed out after 5 seconds.', 'error');
     }, 5000);
@@ -125,34 +129,46 @@ function select(example) {
   }
   $('#index-progress').textContent = `${lessonIndex + 1} / ${lessons.length}`;
   if (learning) {
+    $('#chapter-info .eyebrow').textContent = `Principles / ${example.chapter} · ${lessons.length} short lessons`;
+    $('#chapter-info h2').textContent = example.chapter === 'Delegation' ? 'No inheritance. Just delegation.' : 'Trust but verify.';
     $('#question').textContent = example.question;
     $('#expected').textContent = example.expected;
     $('#lesson-explanation').textContent = example.explanation;
     $('#rationale').textContent = example.rationale;
     $('#try-it').textContent = example.tryIt;
-    $('#decision').href = `https://github.com/tessjohn/zacscript/blob/main/docs/adr/0009-add-delegation.md#${example.adr}`;
+    $('#decision').href = `https://github.com/tessjohn/zacscript/blob/main/docs/adr/${example.chapter === 'Delegation' ? `0009-add-delegation.md#${example.adr}` : example.adr}`;
   }
-  history.replaceState(null, '', learning ? `#delegation/${example.id}` : location.pathname + location.search);
+  history.replaceState(null, '', learning ? `#${example.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${example.id}` : location.pathname + location.search);
   $('#chapter').value = example.chapter;
   $('#progress').textContent = `Lesson ${lessonIndex + 1} of ${lessons.length}`;
   $('#lesson').textContent = example.name;
   $('#hint').textContent = example.guide;
-  $('#related').hidden = !example.relatedChapter;
-  if (example.relatedChapter) $('#related').textContent = `Open ${example.relatedChapter} →`;
-  $('#run span').textContent = example.checkOnly ? 'Check' : 'Run';
+  $('#contract-settings').hidden = !example.contractControls;
+  contracts.checked = true;
+  $('#contract-state').textContent = 'On';
+  $('#run span').textContent = example.checkOnly ? 'Check' : example.testOnly ? 'Test' : 'Run';
   $('.console').classList.toggle('diagnostics', !!example.checkOnly);
   $('#previous').disabled = index === 0;
   $('#next').disabled = index === examples.length - 1;
   $('#next').textContent = examples[index + 1] && examples[index + 1].chapter !== example.chapter ? 'Next chapter →' : 'Next lesson →';
   const choices = $('#choices');
+  const principle = principles.find(item => item.chapter === example.chapter || item.name === example.name);
+  const inPrinciples = !!principle;
+  choices.classList.toggle('principle-tree', inPrinciples);
+  $('#principle-heading').hidden = !inPrinciples;
+  for (const group of choices.querySelectorAll('.principle-group')) {
+    group.hidden = !inPrinciples;
+    group.open = group.dataset.principle === principle?.name;
+  }
   for (const button of choices.querySelectorAll('button')) {
     const i = Number(button.dataset.index);
-    button.hidden = examples[i].chapter !== example.chapter;
+    const isPrinciple = examples[i].chapter === 'Principles' || principles.some(item => item.chapter === examples[i].chapter);
+    button.hidden = isPrinciple ? !inPrinciples : examples[i].chapter !== example.chapter;
     button.setAttribute('aria-pressed', i === index);
   }
   const active = choices.querySelector(`[data-index="${index}"]`);
   choices.scrollLeft = active.offsetLeft - (choices.clientWidth - active.offsetWidth) / 2;
-  if (learning) choices.scrollTop = active.offsetTop - choices.offsetTop - choices.clientHeight / 2 + active.offsetHeight / 2;
+  if (learning) choices.scrollTop += active.getBoundingClientRect().top - choices.getBoundingClientRect().top - (choices.clientHeight - active.offsetHeight) / 2;
   output.textContent = '';
   finish('Ready');
 }
@@ -175,27 +191,47 @@ for (const example of examples) {
   button.dataset.index = examples.indexOf(example);
   $('#choices').append(button);
 }
+for (const principle of principles) {
+  if (!principle.chapter) {
+    $('#choices').append($(`#choices [data-index="${examples.findIndex(example => example.name === principle.name)}"]`));
+    continue;
+  }
+  const group = document.createElement('details');
+  group.className = 'principle-group';
+  group.dataset.principle = principle.name;
+  const summary = document.createElement('summary');
+  summary.textContent = principle.name;
+  group.append(summary);
+  for (const example of examples.filter(item => item.chapter === principle.chapter)) {
+    group.append($(`#choices [data-index="${examples.indexOf(example)}"]`));
+  }
+  $('#choices').append(group);
+}
 function openChapter(name) {
-  select(examples.find(example => example.chapter === name));
+  select(examples.find(example => example.chapter === (name === 'Principles' ? 'Delegation' : name)));
 }
 $('#chapter').onchange = event => openChapter(event.target.value);
 $('#principles').onclick = () => openChapter('Principles');
-$('#related').onclick = () => openChapter(selected.relatedChapter);
-function openDelegationLink() {
-  if (!location.hash) select(examples[0]);
-  else if (location.hash === '#delegation') openChapter('Delegation');
+function openLessonLink() {
+  if (!location.hash) openChapter('Principles');
+  else if (location.hash === '#delegation' || location.hash === '#trust-but-verify') openChapter(location.hash === '#delegation' ? 'Delegation' : 'Trust but verify');
   else {
-    const example = examples.find(item => item.id && location.hash === `#delegation/${item.id}`);
+    const example = examples.find(item => item.id && location.hash === `#${item.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${item.id}`);
     if (example) select(example);
   }
 }
-window.addEventListener('hashchange', openDelegationLink);
+window.addEventListener('hashchange', openLessonLink);
 $('#previous').onclick = () => select(examples[examples.indexOf(selected) - 1]);
 $('#next').onclick = () => select(examples[examples.indexOf(selected) + 1]);
 createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
 $('#explain').onclick = () => explain(editor.state);
 $('#run').onclick = run;
+contracts.onchange = () => {
+  $('#contract-state').textContent = contracts.checked ? 'On' : 'Off';
+  output.textContent = '';
+  finish('Ready');
+};
 $('#stop').onclick = () => finish('Stopped');
 $('#clear').onclick = () => {
   output.textContent = '';
@@ -221,8 +257,8 @@ document.addEventListener('keydown', event => {
     run();
   }
 }, true);
-if (location.hash.startsWith('#delegation')) openDelegationLink();
+if (location.hash.startsWith('#delegation') || location.hash.startsWith('#trust-but-verify')) openLessonLink();
 if (!selected) {
-  select(examples[0]);
+  openChapter('Principles');
   run();
 }

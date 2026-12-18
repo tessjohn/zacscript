@@ -10,7 +10,7 @@ test('the four lessons run in order, including both deliberate assignment errors
     "Production restored.\nTypeError: Field 'owner' would make this Team forward to itself.",
   ];
   await page.goto('./#delegation');
-  await expect(page.locator('#choices button:visible')).toHaveCount(4);
+  await expect(page.locator('#choices .principle-group[open] button:visible')).toHaveCount(4);
   for (const [i, answer] of outcomes.entries()) {
     await expect(page.locator('#progress')).toHaveText(`Lesson ${i + 1} of 4`);
     await expect(page.locator('#lesson-result')).not.toHaveAttribute('open');
@@ -22,7 +22,7 @@ test('the four lessons run in order, including both deliberate assignment errors
     await expect(page.locator('#decision')).toHaveAttribute('href', /0009-add-delegation\.md#/);
     await page.click('#next');
   }
-  await expect(page.locator('#lesson-notes')).toBeHidden();
+  await expect(page.locator('#chapter')).toHaveValue('Trust but verify');
 });
 
 test('the suggested edits work in each standalone lesson', async ({ page }) => {
@@ -58,7 +58,7 @@ test('the Intern comparison runs in Node and fits the narrow lesson view', async
   expect(result).toBe('true\n');
   await expect(page.locator('#comparison-output')).toHaveText(result.trim());
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
-  await page.locator('#lesson-index summary').press('Enter');
+  await page.locator('#lesson-index > summary').press('Enter');
   await expect(page.locator('#choices')).toBeHidden();
   await page.click('#next');
   await expect(page.locator('#lesson-comparison')).toBeHidden();
@@ -67,12 +67,14 @@ test('the Intern comparison runs in Node and fits the narrow lesson view', async
 
 test('chapter links preserve drafts until reload', async ({ page }) => {
   await page.goto('./');
+  await expect(page.locator('#lesson')).toHaveText('Forward only the methods you choose');
+  await expect(page.getByRole('button', { name: /Overview/ })).toHaveCount(0);
+  await page.selectOption('#chapter', 'Getting started');
   await page.getByRole('link', { name: 'Learn delegation' }).click();
   await expect(page).toHaveURL(/#delegation\/select-methods$/);
   await page.goBack();
-  await expect(page.locator('#lesson')).toHaveText('Hello, world!');
+  await expect(page.locator('#lesson')).toHaveText('Forward only the methods you choose');
   await page.click('#principles');
-  await page.getByRole('button', { name: 'Open Delegation' }).click();
   await page.getByRole('textbox').focus();
   await page.keyboard.press('Control+a');
   await page.keyboard.insertText('print "My experiment";');
