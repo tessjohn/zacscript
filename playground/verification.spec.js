@@ -18,7 +18,14 @@ test('Trust lessons run in real WASM with verification on and off', async ({ pag
   ];
   await page.goto('./#trust-but-verify');
   await expect(page.locator('#principle-heading')).toHaveText('Key language decisions');
-  await expect(page.locator('.principle-group > summary:visible')).toHaveCount(6);
+  await expect(page.locator('.principle-group > summary:visible')).toHaveText([
+    'Delegation',
+    'Trust but verify',
+    'It is what it is.',
+    'It’s not procrastination. It’s defer.',
+    'Nothing consequential should be hidden in plain sight.',
+    'Why should a programming language be boring?',
+  ]);
   await expect(page.getByRole('button', { name: /Overview/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Don’t hide mistakes/ })).toHaveCount(0);
   for (const [i, lesson] of verificationLessons.entries()) {
