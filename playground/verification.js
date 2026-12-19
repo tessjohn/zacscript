@@ -27,8 +27,8 @@ var pool = MemoryPool(100);`;
 
 export const verificationLessons = [
   {
-    chapter: 'Trust but verify', id: 'obligations', name: 'Design by contract',
-    guide: 'Trust goes both ways. Make promises explicit. Verify them as early as possible. Never let verification become a substitute for correctness.',
+    chapter: 'Trust but verify', id: 'obligations', name: 'Trust goes both ways',
+    guide: 'The caller owes something. So does the implementation.',
     question: 'What does the caller owe the pool? What does the pool owe the caller?',
     expected: '40\n100\n20',
     explanation: 'require checks that the caller requests a positive amount the pool can supply. ensure checks that the implementation changes available by exactly that amount. old(this.available) saves the value before the body runs.',
@@ -48,7 +48,7 @@ print pool.available; // 20`,
   },
   {
     id: 'behaviour', name: 'The right type can still be the wrong answer',
-    guide: '13 is a number. It still isn’t double 6. With Verify contracts on, Run fails the ensure check. With it off, Run prints 13.',
+    guide: 'Everything compiled. That doesn’t mean everything works. With Verify contracts on, Run fails the ensure check. With it off, Run prints 13.',
     question: 'This function returns a number. Does it return the number it promised?',
     expected: 'Contract violation: ensure result == n * 2. Condition was false.',
     explanation: 'The return type accepts 13. The postcondition rejects it: double(6) promised 12. Turn contracts off and the faulty body still returns 13.',
@@ -80,12 +80,12 @@ var minutes: num = calendar["minutes"];
 print minutes;`,
   },
   {
-    id: 'assertions', name: 'Verify what matters',
-    guide: 'Some assumptions are too important to switch off.',
+    id: 'assertions', name: 'Some checks are non-negotiable',
+    guide: 'Zac switched off contracts. Nobody told assert.',
     question: 'Does turning off contracts turn off this assertion or the decision to decline a request?',
     expected: '40\nRequest declined.\n40',
     explanation: 'Allocating 60 leaves 40. The assertion checks that result whenever execution reaches it. The if declines a request for 50 without calling allocate or changing the pool.',
-    rationale: 'Like Rust’s assert!, an explicit assertion stays active in every mode. Verification is optional. Obligations aren’t. Use ordinary conditionals for expected alternatives, such as a request the program should politely decline.',
+    rationale: 'Like Rust’s assert!, an explicit assertion stays active in every mode. Contract monitoring is optional. Assertions aren’t. Use ordinary conditionals for expected alternatives, such as a request the program should politely decline.',
     tryIt: 'Change assert pool.available == 40; to assert pool.available == 41;. Run with contracts on, then off. Both runs stop at the assertion before the request is considered.',
     adr: '0010-add-assertions.md', contractControls: true,
     source: `${memoryPool}
@@ -103,8 +103,8 @@ if (requested > pool.available) {
 print pool.available;`,
   },
   {
-    id: 'documentation', name: 'Documentation tests (doctests)',
-    guide: 'Even comments must tell the truth. The examples in /// comments are tests. Press Test to run their assertions and check that the documentation matches the code.',
+    id: 'documentation', name: 'Even comments must tell the truth',
+    guide: 'The documentation says it works. Zacscript would like to run it. The examples in /// comments are tests. Press Test to run their assertions and check that the documentation matches the code.',
     question: 'Will both documentation tests pass? Replace pop(tasks) with remove(tasks, 0), then press Test again.',
     expected: '2 passed.',
     explanation: 'Each /// line containing assert is a test. Test runs both and reports 2 passed. Each test starts with fresh declarations and builds its own tasks. The ordinary top-level print is skipped. Returning the oldest task instead makes both tests fail.',

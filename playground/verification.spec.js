@@ -62,7 +62,7 @@ test('suggested mistakes and repairs teach distinct obligations', async ({ page 
 test('normal runs ignore documentation and tests skip top-level work', async ({ page }) => {
   const source = verificationLessons[4].source;
   await page.goto('./#trust-but-verify/documentation');
-  await expect(page.locator('#lesson')).toHaveText('Documentation tests (doctests)');
+  await expect(page.locator('#lesson')).toHaveText('Even comments must tell the truth');
   await expect(page.locator('#hint')).toContainText('The examples in /// comments are tests. Press Test');
   await expect(page.locator('#run')).toContainText('Test');
   await page.click('#run');
@@ -77,11 +77,11 @@ test('principles nest their lessons and preserve deep links on narrow screens', 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#delegation');
   await page.locator('.principle-group > summary').filter({ hasText: 'Trust but verify' }).click();
-  await page.getByRole('button', { name: /Documentation tests/ }).click();
+  await page.getByRole('button', { name: /Even comments must tell the truth/ }).click();
   await expect(page).toHaveURL(/#trust-but-verify\/documentation$/);
   await expect(page.locator('#chapter-info h2')).toHaveText('Trust but verify.');
   await page.reload();
-  await expect(page.locator('#lesson')).toHaveText('Documentation tests (doctests)');
+  await expect(page.locator('#lesson')).toHaveText('Even comments must tell the truth');
   const active = await page.locator('#choices [aria-pressed=true]').boundingBox();
   const choices = await page.locator('#choices').boundingBox();
   expect(active.y).toBeGreaterThanOrEqual(choices.y);
