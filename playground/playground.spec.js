@@ -104,7 +104,7 @@ async function run(page, source) {
 test('contract verification compares the same draft and resets safely', async ({ page }) => {
   await page.click('#principles');
   await page.locator('.principle-group > summary').filter({ hasText: 'Trust but verify' }).click();
-  await page.getByRole('button', { name: /Design by contract/ }).click();
+  await page.getByRole('button', { name: /Trust goes both ways/ }).click();
   const contracts = page.getByRole('checkbox', { name: /^Verify contracts/ });
   await expect(contracts).toBeChecked();
   const source = verificationLessons[0].source;
