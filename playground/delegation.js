@@ -83,11 +83,11 @@ console.log(zac.approve(5000)); // true`,
   {
     id: 'replace-component', name: 'Replace the component, not the promise',
     guide: 'Management discovers duck typing and decides to replace an engineer with an actual duck. Apparently, duck typing has its limits.',
-    question: 'Who handles the saved debug call? Which assignment raises an error?',
+    question: 'debug was saved before Zac hired AIAgent. Who handles debug() now? Can Duck take over next?',
     expected: "Fixed the bug. Modified 86 files.\nTypeError: Field 'engineer' expects Engineer, but Duck has no method debug.",
-    explanation: 'The saved method follows Zac’s current engineer, so AIAgent handles the call. Zacscript rejects Duck at assignment because it lacks debug. Apparently, duck typing has its limits.',
-    rationale: 'Unrelated classes can fill the same role. Zacscript checks the required method names before replacing the component. It checks argument counts when you call the method.',
-    tryIt: 'Rename quack() to debug() and add debug(); at the end. The same saved call now prints “Quack.”',
+    explanation: 'var debug = zac.debug saves a call through Zac, not a call to the original Engineer. After zac.engineer = AIAgent(), debug() reaches AIAgent and prints its message. The next assignment, zac.engineer = Duck(), fails immediately because Duck has no debug method. Execution stops there.',
+    rationale: 'Replacing a component should preserve the methods the outer object promises to expose. AIAgent can fill the role without inheriting from Engineer because it provides debug(). Zacscript checks the required method names before accepting a replacement, and saved calls follow the current component. This check does not prove correct behaviour or matching argument counts; argument counts are checked when the method is called.',
+    tryIt: 'In class Duck, rename quack() to debug(). Then append debug(); after zac.engineer = Duck();. Run again: the first call prints AIAgent’s message, the assignment succeeds, and the second call prints “Quack.” Providing a method with the right name does not prove it does the right work.',
     adr: 'the-delegate-field-is-always-a-valid-object',
     source: `class Engineer {
   debug() { print "Found the bug."; }
