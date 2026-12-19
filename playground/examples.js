@@ -1,6 +1,7 @@
 import { delegationLessons } from './delegation.js';
 import { verificationLessons } from './verification.js';
 import { exceptionLessons } from './exceptions.js';
+import { deferLessons } from './defer.js';
 
 export const principles = [
   { name: 'Delegation', chapter: 'Delegation', slug: 'delegation', heading: 'No inheritance. Just delegation.' },
@@ -9,7 +10,7 @@ export const principles = [
   { name: 'May the Type Be With You.' },
   { name: 'Why should a programming language be boring?' },
   { name: 'Nothing consequential should be hidden in plain sight.' },
-  { name: 'It’s not procrastination. It’s defer.' },
+  { name: 'It’s not procrastination. It’s defer.', chapter: 'It’s not procrastination. It’s defer.', slug: 'defer', heading: 'If someone else can do it, delegate it. If it can wait, defer it. Either way, make sure it gets done.' },
 ];
 
 export const examples = [
@@ -110,22 +111,6 @@ print pilot;`,
 var box = ["milk", "dark", "white"];
 print count(box);
 print count(box);`,
-  },
-  {
-    name: 'It’s not procrastination. It’s defer.', icon: 'repeat',
-    guide: 'If someone else can do it, delegate it. If it can wait, defer it. I borrowed a path and added “docs”. Now I owe the caller a pop. You’ll see “docs”, then ["home", "zac"]. Even on an early return, defer pays my debt before the caller gets the path back.',
-    source: `fun visit(path, name) {
-  push(path, name);
-  defer pop(path);
-
-  print path[len(path) - 1];
-  if (name == "docs") return;
-  print "Still looking";
-}
-
-var path = ["home", "zac"];
-visit(path, "docs");
-print path;`,
   },
   {
     chapter: 'Control flow', name: 'Conditionals', icon: 'git-branch',
@@ -519,6 +504,7 @@ print counts["milk"];`,
   ...delegationLessons,
   ...verificationLessons,
   ...exceptionLessons,
+  ...deferLessons,
   {
     chapter: 'Playground', name: 'Your code', icon: 'file-code',
     guide: 'Write your own Zacscript. Run starts fresh each time. Your draft stays here while you explore lessons, until you reload.',

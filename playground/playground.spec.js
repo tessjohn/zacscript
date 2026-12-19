@@ -17,7 +17,6 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'May the Type Be With You.': 'nil\nLuke',
     'Why should a programming language be boring?': 'This meeting could have been a function.',
     'Nothing consequential should be hidden in plain sight.': '3\n2',
-    'It’s not procrastination. It’s defer.': 'docs\n["home", "zac"]',
     Conditionals: 'Passed!', 'Logic & choice': 'true\nEnter', Switch: 'Go',
     While: '3\n2\n1\nLiftoff!', 'Counting for': '1\n4\n9\n16', 'For … in': 'red\nblue',
     'Skip with next': '1\n3', 'Nested loops': 'A1\nA2\nB1\nB2', 'Open-ended for': '16',
@@ -36,7 +35,7 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     'Linear search': '1\n-1', 'Reverse a list': '[5, 4, 3, 2, 1]', 'Word counts': '2\n1',
   };
   const choices = page.locator('#choices button');
-  await expect(choices).toHaveCount(Object.keys(answers).length + 4 + 5 + 7 + 1);
+  await expect(choices).toHaveCount(Object.keys(answers).length + 4 + 5 + 7 + 2 + 1);
   for (const [name, answer] of Object.entries(answers)) {
     const index = examples.findIndex(example => example.name === name);
     const chapter = examples.slice(0, index + 1).findLast(example => example.chapter).chapter;
