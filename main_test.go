@@ -497,6 +497,10 @@ xs[-1];
 	if err := os.WriteFile(mutations, []byte("fun adjust(xs) { xs[0] = 9; }\nvar scores = [1];\nadjust(scores);\nprint scores;"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	permissions := filepath.Join(dir, "permissions.zac")
+	if err := os.WriteFile(permissions, []byte("class C { mut edit(a, mut b) {} }\nvar c = C();\nmut c.edit(c, mut c);"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	mutationJSON := fmt.Sprintf(`{"schemaVersion":1,"entries":[{"expression":"adjust(scores)","location":{"file":%q,"line":3,"column":1},"effects":[{"kind":"mutation","certainty":"possible","target":"scores","path":"[]","argument":1,"indirect":true,"origin":{"file":%q,"line":1,"column":18}}]}]}`+"\n", mutations, mutations)
 	parameters, arguments := make([]string, 256), make([]string, 256)
 	for i := range parameters {
@@ -540,6 +544,12 @@ ZacScript takes programming seriously, just not itself.
 		{"philosophy rejects other mode", []string{"--philosophy", "-check"}, "", 64, "", "Usage:"},
 		{"philosophy advertised in help", []string{"--help"}, "", 0, "", "zacscript --philosophy"},
 		{"mutate normally", []string{mutations}, "", 0, "[9]\n", ""},
+		{"strict receiver and argument", []string{"-strict", permissions}, "", 0, "", ""},
+		{"explain unused permissions", []string{"-explain", permissions + ":1"}, "", 0, permissions + ":1:15  C.edit\n  Requires mut for the receiver.\n  Requires mut for argument 2.\n  No mutation detected.\n", ""},
+		{"explain grants", []string{"-explain", "-json", permissions + ":3"}, "", 0, fmt.Sprintf(`{"schemaVersion":1,"entries":[{"expression":"mut c.edit(c, mut c)","location":{"file":%q,"line":3,"column":1},"effects":[{"kind":"unknown","certainty":"unknown","reason":"dynamic dispatch","origin":{"file":%q,"line":3,"column":1}}],"grantedMut":[0,2]}]}`+"\n", permissions, permissions), ""},
+		{"strict stops before execution", []string{"-strict", mutations}, "", 65, "", "[line 1] Error at 'xs[0]': 'adjust' modifies its parameter 'xs'. Declare 'mut xs' to allow modification."},
+		{"strict check", []string{"-strict", "-check", mutations}, "", 65, "", "Declare 'mut xs'"},
+		{"strict requires a file", []string{"-strict"}, "", 64, "", "Usage:"},
 		{"explain without executing", []string{"-explain", mutations + ":3"}, "", 0, mutations + ":3:1  adjust(scores)\n  May modify scores (" + mutations + ":1:18)\n", ""},
 		{"mutation JSON", []string{"-explain", "-json", mutations + ":3"}, "", 0, mutationJSON, ""},
 		{"trailing JSON", []string{"--explain", mutations + ":3", "--json"}, "", 0, mutationJSON, ""},
@@ -868,7 +878,7 @@ ZacScript takes programming seriously, just not itself.
 		{"trailing input", nil, "1 2\n", 0, "> > \n", "[line 1] Error at '2': Expect end of expression.\n"},
 		{"missing file", []string{filepath.Join(dir, "missing.zac")}, "", 74, "", "Could not read file"},
 		{"directory is not a script", []string{dir}, "", 74, "", "Could not read file"},
-		{"too many paths", []string{script, script}, "", 64, "", "Usage: zacscript [-trace] [-lint] [-debug] [-contracts=true|false] [path]\n"},
+		{"too many paths", []string{script, script}, "", 64, "", "Usage: zacscript [-strict] [-trace] [-lint] [-debug] [-contracts=true|false] [path]\n"},
 		{"unknown flag", []string{"-unknown"}, "", 64, "", "flag provided but not defined"},
 	} {
 		t.Run(test.name, func(t *testing.T) {

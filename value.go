@@ -75,6 +75,7 @@ type ObjFunction struct {
 	chunk       Chunk
 	name        *ObjString
 	initializer bool
+	mutable     []int       // Receiver in slot zero, parameters in slots 1..arity.
 	params      []typedName // Checked on entry; untyped parameters are unknown.
 	result      staticType  // Checked on return.
 }

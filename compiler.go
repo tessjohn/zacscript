@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -180,6 +181,10 @@ func compileSource(source string, chunk *Chunk, vm *VM, lint *globalLint, report
 	if !vm.excerpts && effects == nil {
 		chunk.source.text = ""
 	}
+	// Keep the ordinary fast path when the file can't contain a declaration or grant.
+	if effects == nil && (vm.Strict || strings.Contains(source, "mut")) {
+		effects = newMutationAnalysis()
+	}
 	vm.compiling = chunk
 	defer func() { vm.compiling = nil }()
 	p := parser{functionCompiler: &functionCompiler{chunk: chunk}, scanner: NewScanner(source), vm: vm, lint: lint,
@@ -228,6 +233,9 @@ func (p *parser) finish(opcode byte) bool {
 		if _, constant := p.pendingConstants[name]; constant || p.definedGlobals[name] || p.reboundQueries[name] {
 			p.ruleError(token, "Contract query '"+name+"' must be the built-in function.")
 		}
+	}
+	if p.effects != nil && !p.hadError {
+		p.checkMutationPermissions()
 	}
 	if p.hadError {
 		return false
@@ -295,14 +303,14 @@ func (p *parser) funDeclaration() {
 		}
 		p.locals[len(p.locals)-1].initialized = true
 	}
-	typ := staticType{kind: typeFun, signature: p.functionBody(name, false)}
+	typ := staticType{kind: typeFun, signature: p.functionBody(name, false, false)}
 	if !p.panicMode {
 		p.defineTypedVariable(name, typ)
 	}
 }
 
 // functionBody compiles a function and returns its signature.
-func (p *parser) functionBody(name Token, method bool) *signature {
+func (p *parser) functionBody(name Token, method, mutableReceiver bool) *signature {
 	function := &ObjFunction{chunk: Chunk{globals: &p.vm.globals, source: p.chunk.source}, initializer: method && name.Lexeme == "init"}
 	sig := &signature{name: name.Lexeme}
 	// Publish the function in its enclosing chunk before allocating its name
@@ -326,6 +334,12 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 	if p.effects != nil {
 		defer p.effects.enter(name, method, p.className, enclosing.scopeDepth)()
 	}
+	if mutableReceiver {
+		if function.initializer {
+			p.ruleError(name, "An initializer already receives a new instance. Remove 'mut'.")
+		}
+		function.mutable = append(function.mutable, 0)
+	}
 	defer func() {
 		p.functionCompiler = enclosing
 		if len(function.sources) != 0 {
@@ -348,6 +362,9 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 				// Keep reading the list, so the body is still parsed.
 				p.ruleError(p.current, "Can't have more than 255 parameters.")
 			}
+			if p.matchMut() {
+				function.mutable = append(function.mutable, function.arity+1)
+			}
 			p.consume(TokenIdentifier, "Expect parameter name.")
 			if p.panicMode || !p.declareLocal(p.previous) {
 				break
@@ -369,6 +386,7 @@ func (p *parser) functionBody(name Token, method bool) *signature {
 		p.consume(TokenRightParen, "Expect ')' after parameters.")
 	}
 	if p.effects != nil {
+		p.effects.current.mutable = function.mutable
 		for i, param := range sig.params {
 			p.effects.current.locals[i+1] = mutationRef{name: param.name, parameter: i + 1}
 		}
@@ -806,6 +824,10 @@ func (p *parser) classDeclaration(exception bool) {
 		}
 	}
 	p.defineTypedVariable(name, staticType{kind: typeClass, name: name.Lexeme})
+	if p.effects != nil && p.scopeDepth == 0 {
+		// An explicit initializer replaces the empty constructor in enter.
+		p.effects.named[name.Lexeme+".init"] = &mutationFunction{name: name.Lexeme + ".init"}
+	}
 	if exception {
 		p.exceptions[name.Lexeme] = true
 	}
@@ -859,6 +881,7 @@ func (p *parser) classDeclaration(exception bool) {
 			p.classDelegates[name.Lexeme] = delegates
 			continue
 		}
+		mutable := p.matchMut()
 		p.consume(TokenIdentifier, "Expect method name.")
 		if p.panicMode {
 			break
@@ -869,7 +892,7 @@ func (p *parser) classDeclaration(exception bool) {
 		}
 		methods[method.Lexeme] = true
 		shape.methods.Set(StringValue(method.Lexeme), Value{})
-		p.functionBody(method, true)
+		p.functionBody(method, true, mutable)
 		if !p.panicMode {
 			p.emitNameInstruction(OpMethod, OpMethodLong, method)
 		}
@@ -1530,6 +1553,14 @@ func (p *parser) parsePrecedence(minimum precedence) {
 		p.skipBraces(0)
 		return
 	}
+	marker := p.current
+	marked := p.matchMut()
+	if marked {
+		if p.deferStart == marker.start && p.deferStart != 0 {
+			p.deferStart = p.current.start
+		}
+		p.effects.receivers[p.current.start] = marker
+	}
 	p.advance()
 	start := p.previous.start
 	p.exprType = staticType{}
@@ -1546,7 +1577,7 @@ func (p *parser) parsePrecedence(minimum precedence) {
 			name.Type = TokenArrow
 		}
 		name.Lexeme = "<anonymous>"
-		p.exprType = staticType{kind: typeFun, signature: p.functionBody(name, false)}
+		p.exprType = staticType{kind: typeFun, signature: p.functionBody(name, false, false)}
 	} else if p.previous.Type == TokenIdentifier {
 		p.variable(canAssign)
 	} else if p.previous.Type == TokenLeftBracket {
@@ -1593,6 +1624,9 @@ func (p *parser) parsePrecedence(minimum precedence) {
 			rule.infix(p)
 		}
 	}
+	if marked && p.effects.receivers[start].Lexeme != "" {
+		p.ruleError(marker, "Expect a method call after 'mut'.")
+	}
 	if p.clause != "" && isAssignment(p.current.Type) {
 		p.errorAt(p.current, "Can't assign in a contract.")
 	}
@@ -1627,6 +1661,21 @@ func (p *parser) assignmentValue(left staticType) {
 	}
 }
 
+// Keep mut available as a name, including in f(mut), f(mut[i]) and f(mut()).
+func (p *parser) matchMut() bool {
+	if p.current.Type != TokenIdentifier || p.current.Lexeme != "mut" {
+		return false
+	}
+	s := p.scanner
+	s.modes = slices.Clone(s.modes)
+	switch s.ScanToken().Type {
+	case TokenIdentifier, TokenThis:
+		p.advance()
+		return true
+	}
+	return false
+}
+
 // Distinguish (x, y) => ... from a grouped expression without consuming it.
 func (p *parser) arrowHead() bool {
 	if p.previous.Type == TokenIdentifier {
@@ -1636,10 +1685,14 @@ func (p *parser) arrowHead() bool {
 		return false
 	}
 	s := p.scanner
-	s.modes = append([]scannerMode(nil), s.modes...)
+	s.modes = slices.Clone(s.modes)
 	t := p.current
 	for t.Type == TokenIdentifier {
+		modifier := t.Lexeme == "mut"
 		t = s.ScanToken()
+		if modifier && t.Type == TokenIdentifier {
+			t = s.ScanToken()
+		}
 		if t.Type != TokenComma {
 			break
 		}
@@ -1816,9 +1869,6 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 		p.globalReads++
 	}
 	if opcode == OpDefineGlobal {
-		if p.effects != nil {
-			p.effects.definitions[name.Lexeme]++
-		}
 		if _, ok := p.globalConstant(name.Lexeme); ok {
 			p.errorAt(name, "Can't redeclare constant '"+name.Lexeme+"'.")
 			return
@@ -1838,6 +1888,13 @@ func (p *parser) emitGlobal(opcode byte, name Token) {
 	if !ok {
 		p.errorAt(name, "Too many global names.")
 		return
+	}
+	if p.effects != nil && opcode == OpDefineGlobal {
+		p.effects.definitions[name.Lexeme]++
+		if p.vm.globals.bindings[id].defined {
+			// A call may reach the built-in before its replacement executes.
+			p.effects.definitions[name.Lexeme] = 2
+		}
 	}
 	p.chunk.globals = &p.vm.globals
 	p.chunk.span = name.sourceSpan
@@ -1967,9 +2024,6 @@ func (p *parser) call(start int) {
 	if p.panicMode {
 		return
 	}
-	if p.effects != nil && p.clause == "" {
-		p.effects.call(sourceSpan{start, p.previous.end}, starts, "", "")
-	}
 	p.chunk.span = sourceSpan{start, p.previous.end}
 	if p.deferStart != 0 && start == p.deferStart && p.current.Type == TokenSemicolon {
 		p.chunk.Write(OpDefer, p.previous.Line)
@@ -1978,6 +2032,9 @@ func (p *parser) call(start int) {
 		p.chunk.Write(OpCall, p.previous.Line)
 	}
 	p.chunk.Write(byte(count), p.previous.Line)
+	if p.effects != nil && p.clause == "" {
+		p.recordCall(starts, "", "")
+	}
 	p.exprType = staticType{}
 	switch {
 	case listNative(callee) != "":
@@ -2057,6 +2114,12 @@ func (p *parser) argumentList(callees ...staticType) (int, []staticType, []Token
 				p.errorAt(p.current, "Can't have more than 255 arguments.")
 				return count, types, starts
 			}
+			if p.matchMut() {
+				if p.clause != "" {
+					p.ruleError(p.previous, "Contracts cannot grant mutation permission.")
+				}
+				p.effects.marked[p.current.start] = true
+			}
 			starts = append(starts, p.current)
 			switch {
 			case sig != nil && listNative(callees[0]) != "":
@@ -2109,12 +2172,12 @@ func (p *parser) dot(start int, canAssign bool) {
 	} else if p.clause == "" && (p.deferStart == 0 || start != p.deferStart) && p.match(TokenLeftParen) {
 		count, _, starts := p.argumentList()
 		if !p.panicMode {
-			if p.effects != nil {
-				p.effects.call(sourceSpan{start, p.previous.end}, starts, receiver.name, name.Lexeme)
-			}
 			p.chunk.span = sourceSpan{start, p.previous.end}
 			p.emitNameInstruction(OpInvoke, OpInvokeLong, name)
 			p.chunk.Write(byte(count), p.previous.Line)
+			if p.effects != nil {
+				p.recordCall(starts, receiver.name, name.Lexeme)
+			}
 		}
 		p.exprType = staticType{}
 		return
@@ -2217,12 +2280,12 @@ func (p *parser) subscript(receiverStart int, canAssign bool) {
 	} else if p.clause == "" && (p.deferStart == 0 || receiverStart != p.deferStart) && p.match(TokenLeftParen) {
 		count, _, starts := p.argumentList()
 		if !p.panicMode {
-			if p.effects != nil {
-				p.effects.call(sourceSpan{receiverStart, p.previous.end}, starts, "", "[]")
-			}
 			p.chunk.span = sourceSpan{receiverStart, p.previous.end}
 			p.chunk.Write(OpInvokeIndex, closeBracket.Line)
 			p.chunk.Write(byte(count), p.previous.Line)
+			if p.effects != nil {
+				p.recordCall(starts, "", "[]")
+			}
 		}
 		p.exprType = staticType{}
 		return

@@ -33,14 +33,14 @@ declaration    → classDecl
 classDecl      → "class" IDENTIFIER "{" member* "}" ;
 exceptionDecl  → "exception" IDENTIFIER ( ";" | "{" member* "}" ) ;
 familyDecl     → "exception" "family" IDENTIFIER "{" exceptionList "}" ;
-member         → delegateDecl | IDENTIFIER function ;
+member         → delegateDecl | "mut"? IDENTIFIER function ;
 delegateDecl   → "delegate" IDENTIFIER ":" IDENTIFIER
                  ( "(" IDENTIFIER ( "," IDENTIFIER )* ")" )? ";" ;
 
 funDecl        → "fun" IDENTIFIER function ;
 function       → "(" parameters? ")" ( ":" type )? "{" contract* declaration* "}" ;
 parameters     → parameter ( "," parameter )* ;
-parameter      → IDENTIFIER ( ":" type )? ;
+parameter      → "mut"? IDENTIFIER ( ":" type )? ;
 contract       → ( "require" | "ensure" ) expression ";" ;
 
 varDecl        → "var" IDENTIFIER ( ":" type )? ( "=" expression )? ";" ;
@@ -121,10 +121,11 @@ factor         → unary ( ( "/" | "*" | "%" ) unary )* ;
 unary          → ( "!" | "-" ) unary | power ;
 power          → call ( "**" unary )? ;
 
-call           → primary ( "(" arguments? ")"
+call           → "mut"? primary ( "(" arguments? ")"
                          | "." IDENTIFIER
                          | "[" ( expression | slice ) "]" )* ;
-arguments      → expression ( "," expression )* ;
+arguments      → argument ( "," argument )* ;
+argument       → "mut"? expression ;
 slice          → expression? ":" expression? ;
 
 primary        → "true" | "false" | "nil" | "this"
@@ -135,8 +136,11 @@ primary        → "true" | "false" | "nil" | "this"
 list           → "[" ( expression ( "," expression )* ","? )? "]" ;
 lambda         → "fun" function
                | IDENTIFIER "=>" expression
-               | "(" ( IDENTIFIER ( "," IDENTIFIER )* )? ")" "=>" expression ;
+               | "(" ( arrowParam ( "," arrowParam )* )? ")" "=>" expression ;
+arrowParam     → "mut"? IDENTIFIER ;
 ```
+
+`mut` is contextual. It can precede a parameter or method name (except `init`), or an argument or receiver starting with an identifier or `this`. In `f(mut)`, `f(mut[i])` and `f(mut())`, `mut` remains an ordinary name. A receiver prefix requires a call and applies to the first call in the chain. At the start of an argument, `mut` marks that argument. Use `f((mut x.take()))` to mark the inner receiver instead. See [mutation permissions](language-specification.md#mutation-permissions).
 
 A lambda's body extends as far right as possible, as in JavaScript. Arrow parameters have no types and an arrow body is one expression. A `fun` lambda takes the full `function` form, including types and contracts. Lists allow a trailing comma, and argument and parameter lists do not.
 

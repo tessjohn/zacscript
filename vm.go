@@ -30,6 +30,7 @@ type VM struct {
 	StackTop       int     // Index of the next unused stack slot.
 	TraceExecution bool
 	Contracts      bool // Used only when compiling source.
+	Strict         bool // Check mutation permissions before execution.
 	sourcePath     string
 	excerpts       bool
 	reported       bool
@@ -75,7 +76,8 @@ type callFrame struct {
 	base              int
 	floor             int // First slot above the callee and parameters.
 	handlerBase       int
-	deferSite         int // IP after registration while executing a deferred call.
+	deferSite         int     // IP after registration while executing a deferred call.
+	originalArgs      []Value // Strict mode snapshots borrowed slots only on parameter reassignment.
 	constantsInterned bool
 }
 
@@ -522,7 +524,7 @@ func (vm *VM) run() InterpretResult {
 			}
 			// Direct functions cannot recurse through forwarding dispatch.
 			if fn := vm.Stack[slot].asFunction(); fn != nil {
-				errorMessage = vm.callFunction(fn, count, slot)
+				errorMessage = vm.callFunction(fn, count, slot, false)
 			} else {
 				errorMessage = vm.callValue(vm.Stack[slot], count, slot)
 			}
@@ -555,6 +557,10 @@ func (vm *VM) run() InterpretResult {
 			}
 			slot := vm.StackTop - operands
 			receiver := vm.Stack[slot]
+			if set && vm.Strict && vm.readOnlyBorrow(receiver) {
+				errorMessage = "Can't modify a read-only argument or receiver."
+				break
+			}
 			var name Value
 			if indexed {
 				name = vm.Stack[slot+1]
@@ -762,6 +768,9 @@ func (vm *VM) run() InterpretResult {
 			} else {
 				if available == 0 {
 					return InterpretRuntimeError
+				}
+				if vm.Strict && slot < frame.floor && frame.originalArgs == nil {
+					frame.originalArgs = append([]Value(nil), vm.Stack[frame.base:frame.floor]...)
 				}
 				vm.Stack[slot] = vm.Stack[vm.StackTop-1]
 			}
@@ -1186,14 +1195,32 @@ func numericOperation(instruction byte, left *Value, b float64) {
 	}
 }
 
+// A deferred call executes at a return or unwind, not at its registration IP.
+func (vm *VM) callGrants() []int {
+	ip := vm.IP
+	if site := vm.frames[len(vm.frames)-1].deferSite; site != 0 {
+		ip = site
+	}
+	return vm.Chunk.grants[ip]
+}
+
 // All calls share frame/arity checks. Methods differ only in slot zero: it
 // contains the receiver instead of the function being called.
-func (vm *VM) callFunction(function *ObjFunction, count, slot int) string {
+func (vm *VM) callFunction(function *ObjFunction, count, slot int, constructing bool) string {
 	if function == nil || function.arity < 0 || function.arity > 255 {
 		return "Invalid function."
 	}
 	if count != function.arity {
 		return fmt.Sprintf("Expected %d arguments but got %d.", function.arity, count)
+	}
+	if vm.Strict || len(function.mutable) != 0 {
+		required := function.mutable
+		if vm.Strict && function.initializer && !constructing {
+			required = append([]int{0}, required...)
+		}
+		if _, message := permissionMismatch(function.name.text, required, vm.callGrants(), vm.Strict); message != "" {
+			return message
+		}
 	}
 	for i, param := range function.params {
 		if argument := vm.Stack[slot+1+i]; !vm.matches(param.typ, argument) {
@@ -1229,7 +1256,7 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 	var result Value
 	switch callee.kind {
 	case functionKind:
-		return vm.callFunction(callee.asFunction(), count, slot)
+		return vm.callFunction(callee.asFunction(), count, slot, false)
 	case boundMethodKind:
 		method := callee.asBoundMethod()
 		if method == nil || method.receiver == nil {
@@ -1239,11 +1266,18 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 		if method.forwardName != "" {
 			return vm.invoke(StringValue(method.forwardName), count, slot)
 		}
-		return vm.callFunction(method.method, count, slot)
+		return vm.callFunction(method.method, count, slot, false)
 	case classKind:
 		class := callee.asClass()
 		if class == nil {
 			return "Invalid class."
+		}
+		// Constructors without a function body never enter callFunction.
+		initializer, hasInit := class.methods.Get(StringValue("init"))
+		if vm.Strict && (class.shortException || !hasInit) {
+			if _, message := permissionMismatch(class.name.text, nil, vm.callGrants(), true); message != "" {
+				return message
+			}
 		}
 		instance := &ObjInstance{class: class}
 		result = Value{kind: instanceKind, ref: instance}
@@ -1267,13 +1301,11 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 				break
 			}
 		}
-		// Table keys compare string contents, so this lookup needs neither a
-		// VM allocation nor a permanently rooted canonical "init" string.
-		if initializer, ok := class.methods.Get(StringValue("init")); ok {
+		if hasInit {
 			if initializer.kind != functionKind {
 				return "Invalid initializer."
 			}
-			return vm.callFunction(initializer.asFunction(), count, slot)
+			return vm.callFunction(initializer.asFunction(), count, slot, true)
 		}
 		if count != 0 {
 			return fmt.Sprintf("Expected 0 arguments but got %d.", count)
@@ -1282,6 +1314,19 @@ func (vm *VM) callValue(callee Value, count, slot int) string {
 			return message
 		}
 	case nativeKind:
+		if vm.Strict {
+			var required []int
+			switch callee.native {
+			case pushNative, popNative, insertNative, removeNative, deleteNative:
+				required = []int{1}
+			}
+			if _, message := permissionMismatch("built-in", required, vm.callGrants(), true); message != "" {
+				return message
+			}
+			if len(required) != 0 && count > 0 && vm.readOnlyBorrow(vm.Stack[slot+1]) {
+				return "Can't modify a read-only argument or receiver."
+			}
+		}
 		if callee.native == isMapNative || callee.native == sortedNative || callee.native == duplicateKeyNative {
 			var message string
 			result, message = collectionIntrinsic(callee.native, vm.Stack[slot+1:slot+1+count])
@@ -1468,7 +1513,7 @@ func (vm *VM) invoke(name Value, count, slot int) string {
 			if method.kind != functionKind {
 				return "Invalid method."
 			}
-			return vm.callFunction(method.asFunction(), count, slot)
+			return vm.callFunction(method.asFunction(), count, slot, false)
 		}
 		part, message := receiver.asInstance().forwardingTarget(name, true, &vm.failureHint)
 		if message != "" {

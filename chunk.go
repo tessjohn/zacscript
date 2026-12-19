@@ -98,6 +98,7 @@ type Chunk struct {
 	Constants   ValueArray
 	globals     *globalTable
 	globalTypes map[int]staticType // Type at each OP_DEFINE_GLOBAL instruction.
+	grants      map[int][]int      // Explicit mut positions by IP immediately after the call.
 	delegates   []delegateSpec
 	typeChecks  []typedName               // Operands of OP_CHECK_TYPE.
 	rescues     [][]rescueClause          // Ordered filters and absolute targets for each OP_TRY.
@@ -152,6 +153,11 @@ func (c *Chunk) lineEntry(offset int) (LineEntry, bool) {
 func (c *Chunk) truncate(offset int) {
 	c.span = sourceSpan{}
 	c.Code = c.Code[:offset]
+	for ip := range c.grants {
+		if ip > offset {
+			delete(c.grants, ip)
+		}
+	}
 	for start := range c.loops {
 		if start >= offset {
 			delete(c.loops, start)

@@ -127,6 +127,19 @@ Make consequences visible, not syntax louder. If I ask a function to count my ch
 
 Run `zacscript -explain path/to/script.zac` to inspect potential mutations and their origins. Unknown effects remain unknown; no detected mutation is not a guarantee of purity. See [ADR 0030](adr/0030-explain-mutation.md).
 
+**Infer first. Enforce when asked.** `zacscript -explain scores.zac` shows which arguments a call may change without running the file. Ordinary runs infer changes to unmarked parameters. Once a function requests `mut`, callers must grant it in both modes.
+
+For example, `adjust` asks for permission and the caller grants it:
+
+```javascript
+fun adjust(mut scores: [num]) { scores[0] = 100; }
+var scores = [10];
+adjust(mut scores);
+print scores; // [100]
+```
+
+Remove both markers and ordinary runs still print `[100]`. `zacscript -strict scores.zac` rejects the write because an unmarked parameter is read-only in strict mode. The same rule applies to the object a method changes: `mut alice.transfer(mut bob, 25)` grants permission for both accounts. See [mutation permissions](language-specification.md#mutation-permissions).
+
 ## 6. Why should a programming language be boring?
 
 Yoda said, “Do. Or do not. There is no try.” I took him a little too literally.

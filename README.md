@@ -100,7 +100,9 @@ print count(box); // 2
 
 Static mutation analysis can explain potential changes at call sites without executing the program. Unknown effects remain unknown; no detected mutation is not a guarantee of purity.
 
-[Explaining mutation](docs/adr/0030-explain-mutation.md)
+**Infer first. Enforce when asked.** A `mut` declaration requests permission to change an argument or receiver; the caller must grant it explicitly. Ordinary runs infer effects for unmarked parameters, while `-strict` treats them as read-only.
+
+[Explaining mutation](docs/adr/0030-explain-mutation.md) · [Mutation permissions](docs/language-specification.md#mutation-permissions)
 
 ### 6. Why should a programming language be boring?
 
@@ -137,7 +139,7 @@ ZacScript is dynamically typed, with optional type annotations and type inferenc
 - **Static analysis** — type inference, mutation analysis and source-aware diagnostics.
 - **Verification** — optional function contracts, always-active assertions and documentation tests.
 - **WebAssembly** — compile and execute code directly in the browser.
-- **Experimental AOT backend** — translates a subset of ZacScript bytecode into standalone, compilable Go programs.
+- **Ahead-of-time compilation** — experimental Go code generation for a subset of the language, translating bytecode into standalone, compilable Go programs.
 
 **Project status:** Experimental, not production-ready. Built for curiosity, learning and exploring language design.
 

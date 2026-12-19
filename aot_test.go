@@ -35,6 +35,7 @@ func TestAOT(t *testing.T) {
 		{"dynamic", `fun twice(n) { return n + n; } print twice(false);`, "TypeError"},
 		{"redeclare", `fun set(v){ x=v; } var x=1; set(2); print x; var x=false; set(true); print x; set(3);`, "TypeError"},
 		{"unsupported", `fun f() { return "text"; }`, "unsupported"},
+		{"permissions", `fun f(mut n) { return n; } var alias = f; print alias(1);`, "unsupported"},
 		{"native", `print clock();`, "unsupported"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

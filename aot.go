@@ -93,6 +93,9 @@ func (e *goEmitter) body(c *Chunk, f *ObjFunction, id int) error {
 	if f == nil {
 		e.WriteString("func main() {\nconst depth = 1\n")
 	} else {
+		if len(f.mutable) != 0 {
+			return fmt.Errorf("unsupported mutation permissions")
+		}
 		floor = f.arity + 1
 		fmt.Fprintf(e, "func fn%d(args []value, depth int) value {\n", id)
 		fmt.Fprintf(e, "if len(args) != %d {fail(\"TypeError: wrong argument count.\")}\n", floor)
