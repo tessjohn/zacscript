@@ -1,10 +1,11 @@
 import { delegationLessons } from './delegation.js';
 import { verificationLessons } from './verification.js';
+import { exceptionLessons } from './exceptions.js';
 
 export const principles = [
-  { name: 'Delegation', chapter: 'Delegation' },
-  { name: 'Trust but verify', chapter: 'Trust but verify' },
-  { name: 'It is what it is.' },
+  { name: 'Delegation', chapter: 'Delegation', slug: 'delegation', heading: 'No inheritance. Just delegation.' },
+  { name: 'Trust but verify', chapter: 'Trust but verify', slug: 'trust-but-verify', heading: 'Trust but verify.' },
+  { name: 'It is what it is.', chapter: 'It is what it is.', slug: 'it-is-what-it-is', heading: 'Failure is inevitable. Recovery is a decision.' },
   { name: 'May the Type Be With You.' },
   { name: 'Why should a programming language be boring?' },
   { name: 'Nothing consequential should be hidden in plain sight.' },
@@ -83,29 +84,7 @@ print minutes * MINUTE;`,
 print level;`,
   },
   {
-    chapter: 'Principles', name: 'It is what it is.', icon: 'repeat',
-    guide: 'Please don’t charge me for three coffees. Only the printer gets a retry. You’ll see one payment, three attempts and still no receipt. Before I can say “It is what it is,” I have to say what it is. Here, it’s PrinterOffline.',
-    source: `exception PrinterOffline;
-
-fun printReceipt() {
-  begin {
-    print "Trying to print the receipt";
-    raise PrinterOffline("Printer still offline");
-  } rescue PrinterOffline {
-    retry(2);
-  }
-}
-
-print "Coffee paid for";
-begin {
-  printReceipt();
-} rescue PrinterOffline (err) {
-  print err.message;
-  print "It is what it is.";
-}`,
-  },
-  {
-    name: 'May the Type Be With You.', icon: 'variable',
+    chapter: 'Principles', name: 'May the Type Be With You.', icon: 'variable',
     guide: 'Zac likes Star Wars. I like Rust. I’d like the compiler to insist I check for nil. That’s still on my wish list. For now, str? says a string might be nil. Run it and you’ll see nil, then “Luke”. The assertion stays quiet unless I put the wrong pilot in the cockpit.',
     source: `var pilot: str?;
 print pilot;
@@ -539,6 +518,7 @@ print counts["milk"];`,
   },
   ...delegationLessons,
   ...verificationLessons,
+  ...exceptionLessons,
   {
     chapter: 'Playground', name: 'Your code', icon: 'file-code',
     guide: 'Write your own Zacscript. Run starts fresh each time. Your draft stays here while you explore lessons, until you reload.',

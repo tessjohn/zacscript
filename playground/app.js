@@ -115,6 +115,7 @@ function select(example) {
   const lessons = examples.filter(item => item.chapter === example.chapter);
   const lessonIndex = lessons.indexOf(example);
   const learning = !!example.question;
+  const chapterMeta = principles.find(item => item.chapter === example.chapter);
   const freePlay = example.chapter === 'Playground';
   $('main').classList.toggle('learning', learning);
   $('main').classList.toggle('free-play', freePlay);
@@ -134,7 +135,7 @@ function select(example) {
   $('#index-progress').textContent = `${lessonIndex + 1} / ${lessons.length}`;
   if (learning) {
     $('#chapter-info .eyebrow').textContent = `Principles / ${example.chapter} · ${lessons.length} short lessons`;
-    $('#chapter-info h2').textContent = example.chapter === 'Delegation' ? 'No inheritance. Just delegation.' : 'Trust but verify.';
+    $('#chapter-info h2').textContent = chapterMeta.heading;
     $('#question').textContent = example.question;
     $('#expected').textContent = example.expected;
     $('#lesson-explanation').textContent = example.explanation;
@@ -142,7 +143,7 @@ function select(example) {
     $('#try-it').textContent = example.tryIt;
     $('#decision').href = `https://github.com/tessjohn/zacscript/blob/main/docs/adr/${example.chapter === 'Delegation' ? `0009-add-delegation.md#${example.adr}` : example.adr}`;
   }
-  history.replaceState(null, '', freePlay ? '#playground' : learning ? `#${example.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${example.id}` : location.pathname + location.search);
+  history.replaceState(null, '', freePlay ? '#playground' : learning ? `#${chapterMeta.slug}/${example.id}` : location.pathname + location.search);
   $('#progress').textContent = `Lesson ${lessonIndex + 1} of ${lessons.length}`;
   $('#lesson').textContent = example.name;
   $('#hint').textContent = example.guide;
@@ -235,10 +236,15 @@ $('#principles').onclick = () => openChapter('Principles');
 function openLessonLink() {
   if (!location.hash) openChapter('Principles');
   else if (location.hash === '#playground') openChapter('Playground');
-  else if (location.hash === '#delegation' || location.hash === '#trust-but-verify') openChapter(location.hash === '#delegation' ? 'Delegation' : 'Trust but verify');
   else {
-    const example = examples.find(item => item.id && location.hash === `#${item.chapter === 'Delegation' ? 'delegation' : 'trust-but-verify'}/${item.id}`);
-    if (example) select(example);
+    const [slug, id] = location.hash.slice(1).split('/');
+    const chapterMeta = principles.find(item => item.slug === slug);
+    if (!chapterMeta) return;
+    if (!id) openChapter(chapterMeta.chapter);
+    else {
+      const example = examples.find(item => item.chapter === chapterMeta.chapter && item.id === id);
+      if (example) select(example);
+    }
   }
 }
 window.addEventListener('hashchange', openLessonLink);
@@ -276,7 +282,7 @@ document.addEventListener('keydown', event => {
     run();
   }
 }, true);
-if (location.hash === '#playground' || location.hash.startsWith('#delegation') || location.hash.startsWith('#trust-but-verify')) openLessonLink();
+if (location.hash) openLessonLink();
 if (!selected) {
   openChapter('Principles');
   run();
