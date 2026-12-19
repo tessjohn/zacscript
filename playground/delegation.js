@@ -78,7 +78,6 @@ const zac = Object.create(intern);
 zac.limit = 10000;
 
 console.log(zac.approve(5000)); // true`,
-      expected: 'true',
     },
   },
   {

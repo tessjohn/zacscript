@@ -55,6 +55,53 @@ let selected;
 let worker;
 let module;
 let deadline;
+let comparisonWorker;
+let comparisonDeadline;
+let comparisonURL;
+
+function finishComparison() {
+  clearTimeout(comparisonDeadline);
+  comparisonWorker?.terminate();
+  comparisonWorker = null;
+  if (comparisonURL) URL.revokeObjectURL(comparisonURL);
+  comparisonURL = null;
+  $('#run-comparison').disabled = false;
+  $('#run-comparison').textContent = 'Run JavaScript';
+}
+
+function runComparison() {
+  if (comparisonWorker) return;
+  const result = $('#comparison-output');
+  result.textContent = '';
+  $('#run-comparison').disabled = true;
+  $('#run-comparison').textContent = 'Running JavaScript…';
+  try {
+    // Only the bundled, read-only comparison runs here, never the editor draft.
+    comparisonURL = URL.createObjectURL(new Blob([
+      'console.log = (...values) => postMessage({ text: values.map(String).join(" ") + "\\n" });\n',
+      selected.comparison.source,
+      '\npostMessage({ done: true });',
+    ], { type: 'text/javascript' }));
+    const current = comparisonWorker = new Worker(comparisonURL);
+    current.onmessage = ({ data }) => {
+      if (comparisonWorker !== current) return;
+      if (data.done) finishComparison();
+      else result.append(data.text);
+    };
+    current.onerror = event => {
+      if (comparisonWorker !== current) return;
+      result.append(event.message || 'Could not run JavaScript.');
+      finishComparison();
+    };
+    comparisonDeadline = setTimeout(() => {
+      result.append('JavaScript timed out after 5 seconds.');
+      finishComparison();
+    }, 5000);
+  } catch (error) {
+    result.textContent = error.message;
+    finishComparison();
+  }
+}
 
 function finish(label, state = '') {
   clearTimeout(deadline);
@@ -108,6 +155,7 @@ async function run() {
 }
 
 function select(example) {
+  finishComparison();
   if (selected) selected.draft = editor.state;
   selected = example;
   editor.setState(example.draft ?? EditorState.create({ doc: example.source, extensions }));
@@ -130,7 +178,7 @@ function select(example) {
   $('#lesson-comparison').open = false;
   if (example.comparison) {
     $('#comparison-source').textContent = example.comparison.source;
-    $('#comparison-output').textContent = example.comparison.expected;
+    $('#comparison-output').textContent = 'Not run yet.';
   }
   $('#index-progress').textContent = `${lessonIndex + 1} / ${lessons.length}`;
   if (learning) {
@@ -252,6 +300,7 @@ createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
 $('#explain').onclick = () => explain(editor.state);
 $('#run').onclick = run;
+$('#run-comparison').onclick = runComparison;
 contracts.onchange = () => {
   $('#contract-state').textContent = contracts.checked ? 'On' : 'Off';
   output.textContent = '';

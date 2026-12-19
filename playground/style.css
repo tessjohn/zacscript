@@ -82,6 +82,7 @@ summary { cursor: pointer; font-weight: 600; }
 summary:hover { color: var(--sun); }
 #expected, #comparison-output { margin-top: 12px; border-left: 2px solid #77d5ff; padding: 10px 12px; font-size: 13px; background: #060911; }
 #lesson-comparison .comparison-code { margin-top: 12px; padding: 12px; font-size: 12px; background: #060911; }
+#run-comparison { margin-top: 12px; border: var(--rule); color: var(--sun); }
 #decision { display: inline-flex; color: #a6dfff; font-size: 12px; margin-top: 20px; }
 .lesson-number { color: #a0aec5; font: 12px Jet, monospace; flex: none; }
 .learning .intro { min-height: 140px; }

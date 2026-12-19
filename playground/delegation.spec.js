@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { execFileSync } from 'node:child_process';
 import { delegationLessons } from './delegation.js';
 
 test('the four lessons run in order, including both deliberate assignment errors', async ({ page }) => {
@@ -45,20 +44,28 @@ test('the suggested edits work in each standalone lesson', async ({ page }) => {
   }
 });
 
-test('the Intern comparison runs in Node and fits the narrow lesson view', async ({ page }) => {
+test('the JavaScript comparison runs separately from WASM and fits the narrow lesson view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#delegation/component-state');
   await page.click('#run');
   await expect(page.locator('#status')).toHaveText('Finished successfully');
   await expect(page.locator('#output')).toHaveText('false\n');
   await page.click('#lesson-comparison summary');
-  const source = await page.locator('#comparison-source').textContent();
-  const result = execFileSync(process.execPath, ['-e', source], {
-    encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' },
-  });
-  expect(result).toBe('true\n');
-  await expect(page.locator('#comparison-output')).toHaveText(result.trim());
+  await expect(page.locator('#comparison-output')).toHaveText('Not run yet.');
+  const source = await page.getByRole('textbox').innerText();
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Run JavaScript', exact: true }).click();
+    await expect(page.locator('#comparison-output')).toHaveText('true\n');
+    await expect(page.getByRole('button', { name: 'Run JavaScript', exact: true })).toBeEnabled();
+  }
+  await expect(page.locator('#output')).toHaveText('false\n');
+  await expect(page.getByRole('textbox')).toHaveText(source, { useInnerText: true });
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(390);
+  await page.click('#reset');
+  await page.click('#lesson-comparison summary');
+  await expect(page.locator('#comparison-output')).toHaveText('Not run yet.');
+  await page.getByRole('button', { name: 'Run JavaScript', exact: true }).press('Enter');
+  await expect(page.locator('#comparison-output')).toHaveText('true\n');
   await page.locator('#lesson-index > summary').press('Enter');
   await expect(page.locator('#choices')).toBeHidden();
   await page.click('#next');

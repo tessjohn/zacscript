@@ -86,12 +86,11 @@
           <p id="try-it"></p>
           <details id="lesson-comparison" hidden>
             <summary>Run the JavaScript comparison</summary>
-            <p>Save the JavaScript below as <code>intern.js</code>, then run:</p>
-            <pre class="comparison-code">node intern.js</pre>
-            <p>Or paste it into your browser’s developer console. The editor’s Run button runs Zacscript, not JavaScript.</p>
+            <p>Run this JavaScript here to compare how it binds <code>this</code>. This button runs the example below; the editor’s Run button runs your Zacscript.</p>
             <pre id="comparison-source" class="comparison-code" tabindex="0" aria-label="JavaScript prototype example"></pre>
+            <button id="run-comparison">Run JavaScript</button>
             <h3>JavaScript output</h3>
-            <pre id="comparison-output"></pre>
+            <pre id="comparison-output" aria-live="polite" aria-label="JavaScript output"></pre>
             <p>The prototype chain finds the Intern’s method, but <code>zac.approve(5000)</code> keeps Zac as <code>this</code>. It reads Zac’s limit of 10,000, so the result is <code>true</code>. JavaScript can also forward explicitly; this example uses prototype lookup.</p>
           </details>
           <a id="decision" target="_blank" rel="noopener">Read the design decision <span aria-hidden="true">↗</span></a>

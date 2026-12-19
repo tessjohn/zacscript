@@ -17,6 +17,8 @@ The status below Output explains why a run stopped. A timeout keeps text already
 
 These are **best-effort limits**. Browsers can delay timers in background tabs or run out of memory before a check fires. The memory check relies on Go's `runtime.resetMemoryDataView` hook in `wasm_exec.js`. When upgrading Go, rebuild with the matching shim and run the browser tests, including the growing-string case.
 
+The delegation lesson also offers **Run JavaScript** for its bundled, read-only comparison. That button runs only the displayed comparison, never an editor draft, in a separate JavaScript worker. Completion, errors, Reset and lesson changes terminate that worker and release its script URL; a five-second deadline stops a stalled run. Its output stays separate from Zacscript output. The WASM memory limit does not apply to this worker, and it is not a sandbox for arbitrary JavaScript.
+
 ## What leaves the page today
 
 GitHub Pages receives ordinary requests for static assets, including fonts, the interpreter and worker script. The playground sends no draft or output with those requests. It keeps each lesson's edits in memory, restores the bundled examples on reload and writes code to the system clipboard only on request. Reloading does not erase clipboard contents.
