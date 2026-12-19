@@ -165,34 +165,7 @@ func explainFile(vm *VM, path string, asJSON bool) int {
 		}
 		return 0
 	}
-	if len(entries) == 0 {
-		fmt.Println("No calls or functions here.")
-	}
-	for _, e := range entries {
-		fmt.Printf("%s:%d:%d  %s\n", path, e.Location.Line, e.Location.Column, e.Expression)
-		positions, action := e.Declared, "Requires"
-		if len(e.Granted) != 0 {
-			positions, action = e.Granted, "Grants"
-		}
-		for _, slot := range positions {
-			if slot == 0 {
-				fmt.Printf("  %s mut for the receiver.\n", action)
-			} else {
-				fmt.Printf("  %s mut for argument %d.\n", action, slot)
-			}
-		}
-		if len(e.Effects) == 0 {
-			fmt.Println("  No mutation detected.")
-		}
-		for _, effect := range e.Effects {
-			if effect.Kind == "unknown" {
-				fmt.Printf("  Unknown effects: %s", effect.Reason)
-			} else {
-				fmt.Printf("  May modify %s%s", effect.Target, strings.TrimSuffix(effect.Path, "[]"))
-			}
-			fmt.Printf(" (%s:%d:%d)\n", effect.Origin.File, effect.Origin.Line, effect.Origin.Column)
-		}
-	}
+	printMutationExplanations(path, entries)
 	return 0
 }
 

@@ -45,6 +45,17 @@ func main() {
 	}
 	vm := VM{sourcePath: "main.zac", excerpts: true, Contracts: !js.Global().Get("contractsEnabled").Equal(js.ValueOf(false))}
 	source := js.Global().Get("source").String()
+	if js.Global().Get("effectsOnly").Truthy() {
+		// Like -explain, analyze the ordinary program without executing it.
+		var chunk Chunk
+		analysis := newMutationAnalysis()
+		if !compileSource(source, &chunk, &vm, nil, nil, analysis) {
+			os.Exit(65)
+		}
+		printMutationExplanations(vm.sourcePath, analysis.explanations(chunk.source))
+		return
+	}
+	vm.Strict = js.Global().Get("strictEnabled").Truthy()
 	if js.Global().Get("testOnly").Truthy() {
 		if code := runDocTests(source, "main.zac", vm); code != 0 {
 			os.Exit(code)

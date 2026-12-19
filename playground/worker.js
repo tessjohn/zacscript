@@ -2,6 +2,8 @@ self.onmessage = async ({ data }) => {
   try {
     self.source = data.source;
     self.testOnly = data.testOnly;
+    self.effectsOnly = data.effectsOnly;
+    self.strictEnabled = data.strictEnabled;
     self.contractsEnabled = data.contractsEnabled !== false;
     const go = createRuntime();
     const decoder = new TextDecoder();
