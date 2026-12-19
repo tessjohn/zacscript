@@ -142,7 +142,7 @@ Remove both markers and ordinary runs still print `[100]`. `zacscript -strict sc
 
 ## 6. Why should a programming language be boring?
 
-Yoda said, “Do. Or do not. There is no try.” I took him a little too literally.
+Zac likes Star Wars. I thought the compiler could use a little personality.
 
 Type `try {` where Zacscript expects `begin {` and the compiler points to the mistake, tells you how to fix it, then admits a small inconsistency:
 
@@ -164,4 +164,6 @@ Fix all three and check again.
 
 > May the Force be with you.
 
-Open **Why should a programming language be boring?** in the [Zacscript Playground](https://tessjohn.github.io/zacscript/) and try misspelling a keyword. The compiler writes the punchlines.
+Open the [diagnostic lessons](https://tessjohn.github.io/zacscript/#diagnostics). Check rejects invalid syntax, Check & lint adds advisory warnings, and Run can report runtime exceptions. The source line is highlighted for the current draft; actual compiler diagnostic text includes the location or warning line. Try misspelling a keyword or a variable, or replacing unlimited retry with a bounded retry. The compiler writes the punchlines.
+
+**Helpful first. Humorous second.** A clean check is not proof of runtime correctness.

@@ -84,6 +84,8 @@ Register cleanup when you acquire the responsibility, not at every possible exit
 
 **Make consequences visible, not syntax louder.**
 
+Python says explicit is better than implicit. ZacScript asks whether you noticed your chocolates disappearing.
+
 I asked you to count my chocolates. Who said you could have one?
 
 ```javascript
@@ -108,7 +110,9 @@ Static mutation analysis can explain potential changes at call sites without exe
 
 **Correctness is non-negotiable. Boredom is optional.**
 
-ZacScript expects `begin`, not `try`:
+Zac likes Star Wars. I thought the compiler could use a little personality.
+
+A compiler can be serious about errors without being serious all the time. ZacScript expects `begin`, not `try`:
 
 ```text
 There is no 'try'. Only 'begin'.
@@ -116,7 +120,17 @@ There is no 'try'. Only 'begin'.
 And, somewhat ironically, 'retry'.
 ```
 
-A useful compiler explains what went wrong and how to fix it. A sense of humour is a bonus.
+The compiler points to the invalid keyword and suggests `begin`. Misspell a name and it may suggest a correction. Check & lint explains advisory warnings before delivering its verdict:
+
+```text
+1 warning.
+
+I have a bad feeling about this.
+```
+
+A warning-free check ends with `May the Force be with you.` Checking never runs the program, and it does not prove runtime correctness.
+
+**Helpful first. Humorous second.** Try the [four diagnostic lessons](https://tessjohn.github.io/zacscript/#diagnostics).
 
 [Opinionated diagnostics](docs/adr/0016-opinionated-compiler-and-safe-refactoring.md)
 

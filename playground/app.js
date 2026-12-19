@@ -1,5 +1,6 @@
 import { basicSetup, EditorView } from 'codemirror';
-import { EditorState } from '@codemirror/state';
+import { Decoration } from '@codemirror/view';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { completeFromList, ifNotIn } from '@codemirror/autocomplete';
 import { linter } from '@codemirror/lint';
 import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
@@ -39,7 +40,36 @@ const language = StreamLanguage.define({
     return null;
   },
 });
-const extensions = [basicSetup, language, EditorView.lineWrapping,
+// Execution diagnostics annotate only the exact snapshot that produced them.
+const setDiagnosticLines = StateEffect.define();
+const diagnosticLines = StateField.define({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    if (transaction.docChanged) value = Decoration.none;
+    for (const effect of transaction.effects) {
+      if (effect.is(setDiagnosticLines)) value = effect.value;
+    }
+    return value;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
+
+function showDiagnosticLines(diagnostics, doc) {
+  if (editor.state.doc !== doc) return;
+  const lines = new Map();
+  for (const text of diagnostics.split('\n')) {
+    const warning = text.match(/^\[line (\d+)\] Warning:/);
+    const error = text.match(/^\[line (\d+)\] Error\b|^\s*--> main\.zac:(\d+):\d+\s*$/);
+    const number = Number(error?.[1] ?? error?.[2] ?? warning?.[1]);
+    if (!Number.isInteger(number) || number < 1 || number > doc.lines) continue;
+    if (error || !lines.has(number)) lines.set(number, error ? 'error' : 'warning');
+  }
+  const decorations = [...lines].map(([number, severity]) =>
+    Decoration.line({ class: `cm-result-${severity}` }).range(doc.line(number).from));
+  editor.dispatch({ effects: setDiagnosticLines.of(Decoration.set(decorations, true)) });
+}
+
+const extensions = [basicSetup, language, diagnosticLines, EditorView.lineWrapping,
   EditorView.theme({}, { dark: true }),
   linter(analyze, { delay: 250 }),
   EditorView.contentAttributes.of({ 'aria-label': 'Zacscript editor' }),
@@ -110,26 +140,35 @@ function finish(label, state = '') {
   worker = null;
   $('#run').hidden = false;
   $('#effects').disabled = false;
+  $('#check').disabled = false;
+  $('#check-lint').disabled = false;
   $('#stop').hidden = true;
   status.textContent = label;
   status.className = state;
 }
 
-async function run(effectsOnly = false) {
+async function run(mode = 'run') {
   if (worker) return;
   output.textContent = '';
-  const source = sourceWithinLimit(editor.state.doc);
+  const doc = editor.state.doc;
+  editor.dispatch({ effects: setDiagnosticLines.of(Decoration.none) });
+  const source = sourceWithinLimit(doc);
   if (source === null) {
     return finish('Source exceeds 64 KiB.', 'error');
   }
-  const testOnly = !effectsOnly && !!selected.testOnly;
+  const effectsOnly = mode === 'effects';
+  const checkOnly = mode === 'check' || mode === 'lint';
+  const lintEnabled = mode === 'lint';
+  const testOnly = mode === 'run' && !!selected.testOnly;
   const contractsEnabled = contracts.checked;
   const strictEnabled = !testOnly && strict.checked;
-  const action = effectsOnly ? 'Analyzing effects…' : testOnly ? 'Testing…' : 'Running…';
+  const action = effectsOnly ? 'Analyzing effects…' : checkOnly ? 'Checking…' : testOnly ? 'Testing…' : 'Running…';
   status.textContent = module ? action : 'Loading interpreter…';
   status.className = '';
   $('#run').hidden = true;
   $('#effects').disabled = true;
+  $('#check').disabled = true;
+  $('#check-lint').disabled = true;
   $('#stop').hidden = false;
   let current;
   try {
@@ -142,14 +181,19 @@ async function run(effectsOnly = false) {
       if (worker !== current) return;
       if (data.text) output.append(data.text);
       else if (data.error) finish(data.error, 'error');
-      else if (data.code === 0) finish(effectsOnly ? 'Effects analyzed (not executed)' : testOnly ? 'Tests passed' : 'Finished successfully', 'success');
-      else if (testOnly && data.code === 1) finish('Tests failed', 'error');
-      else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
+      else if (typeof data.code === 'number') {
+        showDiagnosticLines(data.diagnostics ?? '', doc);
+        if (data.code === 0) {
+          const warnings = checkOnly && /^\[line \d+\] Warning:/m.test(data.diagnostics ?? '');
+          finish(effectsOnly ? 'Effects analyzed (not executed)' : warnings ? 'Checked with warnings (not executed)' : checkOnly ? 'Checked successfully (not executed)' : testOnly ? 'Tests passed' : 'Finished successfully', warnings ? 'warning' : 'success');
+        } else if (testOnly && data.code === 1) finish('Tests failed', 'error');
+        else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
+      }
     };
     module ??= await loadModule();
     if (worker !== current) return;
     status.textContent = action;
-    current.postMessage({ module, source, testOnly, contractsEnabled, effectsOnly, strictEnabled });
+    current.postMessage({ module, source, testOnly, contractsEnabled, effectsOnly, strictEnabled, checkOnly, lintEnabled });
     deadline = setTimeout(() => {
       if (worker === current) finish('Timed out after 5 seconds.', 'error');
     }, 5000);
@@ -163,6 +207,7 @@ function select(example) {
   if (selected) selected.draft = editor.state;
   selected = example;
   editor.setState(example.draft ?? EditorState.create({ doc: example.source, extensions }));
+  editor.dispatch({ effects: setDiagnosticLines.of(Decoration.none) });
   const index = examples.indexOf(example);
   const lessons = examples.filter(item => item.chapter === example.chapter);
   const lessonIndex = lessons.indexOf(example);
@@ -204,6 +249,7 @@ function select(example) {
   $('#hint').textContent = example.guide;
   $('#contract-settings').hidden = !example.contractControls;
   $('#mutation-settings').hidden = !example.mutationControls && !freePlay;
+  $('#diagnostic-settings').hidden = !example.diagnosticControls && !freePlay;
   strict.checked = false;
   contracts.checked = true;
   $('#contract-state').textContent = 'On';
@@ -309,8 +355,10 @@ createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
 $('#explain').onclick = () => explain(editor.state);
 $('#run').onclick = () => run();
-$('#effects').onclick = () => run(true);
-strict.onchange = () => { output.textContent = ''; finish('Ready'); };
+$('#effects').onclick = () => run('effects');
+$('#check').onclick = () => run('check');
+$('#check-lint').onclick = () => run('lint');
+strict.onchange = () => { output.textContent = ''; editor.dispatch({ effects: setDiagnosticLines.of(Decoration.none) }); finish('Ready'); };
 $('#run-comparison').onclick = runComparison;
 contracts.onchange = () => {
   $('#contract-state').textContent = contracts.checked ? 'On' : 'Off';
@@ -320,6 +368,7 @@ contracts.onchange = () => {
 $('#stop').onclick = () => finish('Stopped');
 $('#clear').onclick = () => {
   output.textContent = '';
+  editor.dispatch({ effects: setDiagnosticLines.of(Decoration.none) });
   if (!worker) finish('Ready');
 };
 $('#reset').onclick = () => {

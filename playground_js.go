@@ -56,6 +56,16 @@ func main() {
 		return
 	}
 	vm.Strict = js.Global().Get("strictEnabled").Truthy()
+	if js.Global().Get("checkOnly").Truthy() {
+		var lint *globalLint
+		if js.Global().Get("lintEnabled").Truthy() {
+			lint = &globalLint{declarations: make(map[string]struct{})}
+		}
+		if !vm.checkSource(source, lint) {
+			os.Exit(65)
+		}
+		return
+	}
 	if js.Global().Get("testOnly").Truthy() {
 		if code := runDocTests(source, "main.zac", vm); code != 0 {
 			os.Exit(code)

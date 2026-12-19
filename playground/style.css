@@ -132,7 +132,7 @@ footer { margin: 18px 0 26px; color: #abb9d0; font-size: 14px; justify-content: 
 .steps[hidden] { display: none; }
 #guide { background: linear-gradient(105deg, #191c2b, #0d1221); margin-bottom: 20px; padding: 15px 20px; justify-content: space-between; }
 #guide p { margin-top: 5px; }
-#contract-settings, #mutation-settings { margin-top: 12px; padding-top: 12px; border-top: var(--rule); }
+#contract-settings, #mutation-settings, #diagnostic-settings { margin-top: 12px; padding-top: 12px; border-top: var(--rule); }
 #contract-settings label, #mutation-settings label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; }
 #contracts { width: 18px; height: 18px; accent-color: var(--sun); cursor: pointer; }
 #contract-state { color: var(--sun); font: 12px Jet, monospace; padding: 3px 7px; border: var(--rule); border-radius: 4px; }
@@ -209,3 +209,8 @@ dialog .steps { justify-content: flex-end; margin-top: 20px; }
 }
 
 #mutation-settings button { margin-top: 8px; }
+
+#diagnostic-settings button { margin-top: 8px; }
+#code .cm-result-error { box-shadow: inset 3px 0 #ff777c; background: rgba(255, 100, 110, .12); }
+#code .cm-result-warning { box-shadow: inset 3px 0 #ffda53; background: rgba(255, 218, 83, .10); }
+#status.warning { color: #ffda53; }

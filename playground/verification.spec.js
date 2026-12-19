@@ -24,6 +24,7 @@ test('Trust lessons run in real WASM with verification on and off', async ({ pag
     'It is what it is.',
     'It’s not procrastination. It’s defer.',
     'Nothing consequential should be hidden in plain sight.',
+    'Why should a programming language be boring?',
   ]);
   await expect(page.getByRole('button', { name: /Overview/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Don’t hide mistakes/ })).toHaveCount(0);

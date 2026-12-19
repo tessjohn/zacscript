@@ -13,7 +13,7 @@ The page reuses the compiled Go WebAssembly module. Each run gets a fresh worker
 | Output | Standard output and diagnostics share 64 KiB per run. The worker stops on overflow. Clear only clears the display. |
 | Memory | After Go grows WebAssembly linear memory, the worker stops if it exceeds 64 MiB. A single allocation can overshoot the threshold. This check excludes JavaScript, the editor and other browser memory. |
 
-**Effects** uses the same fresh WASM worker, limits and cancellation path as Run, but only compiles and reports possible mutations. It does not execute the draft or contact an AI model. The Python comparison is static text. Strict mutation checks affect Run; Effects and live diagnostics use ordinary mode.
+**Effects** uses the same fresh WASM worker, limits and cancellation path as Run, but only compiles and reports possible mutations. It does not execute the draft or contact an AI model. The Python comparison is static text. Check and Check & lint also reuse the bounded worker, compile without executing, and report actual compiler diagnostics. Completed runs and checks highlight diagnostic lines only for the same editor snapshot; program stdout does not supply these highlights. Strict mutation checks affect Run; Effects and live diagnostics use ordinary mode.
 
 The status below Output explains why a run stopped. A timeout keeps text already displayed. Edit the draft and press Run again without reloading.
 
