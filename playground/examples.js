@@ -2,13 +2,14 @@ import { delegationLessons } from './delegation.js';
 import { verificationLessons } from './verification.js';
 import { exceptionLessons } from './exceptions.js';
 import { deferLessons } from './defer.js';
+import { mutationLessons } from './mutation.js';
 
 export const principles = [
   { name: 'Delegation', chapter: 'Delegation', slug: 'delegation', heading: 'No inheritance. Just delegation.' },
   { name: 'Trust but verify', chapter: 'Trust but verify', slug: 'trust-but-verify', heading: 'Trust but verify.' },
   { name: 'It is what it is.', chapter: 'It is what it is.', slug: 'it-is-what-it-is', heading: 'Failure is inevitable. Recovery is a decision.' },
   { name: 'It’s not procrastination. It’s defer.', chapter: 'It’s not procrastination. It’s defer.', slug: 'defer', heading: 'If someone else can do it, delegate it. If it can wait, defer it. Either way, make sure it gets done.' },
-  { name: 'Nothing consequential should be hidden in plain sight.' },
+  { name: 'Nothing consequential should be hidden in plain sight.', chapter: 'Nothing consequential should be hidden in plain sight.', slug: 'mutation', heading: 'Make consequences visible, not syntax louder.' },
   { name: 'Why should a programming language be boring?' },
 ];
 
@@ -97,19 +98,6 @@ print level;`,
     chapter: 'Principles', name: 'Why should a programming language be boring?', icon: 'braces',
     guide: 'Run it. Zac has a proposal for the next meeting. Then change print to pritn: the compiler has a suggestion of its own.',
     source: `print "This meeting could have been a function.";`,
-  },
-  {
-    name: 'Nothing consequential should be hidden in plain sight.', icon: 'list',
-    guide: 'I asked you to count my chocolates. Who said you could have one? Run it and you’ll see 3, then 2. The name says count. The pop quietly takes a chocolate out of my box. Delete that line and count again.',
-    source: `fun count(chocolates) {
-  var total = len(chocolates);
-  pop(chocolates);
-  return total;
-}
-
-var box = ["milk", "dark", "white"];
-print count(box);
-print count(box);`,
   },
   {
     chapter: 'Control flow', name: 'Conditionals', icon: 'git-branch',
@@ -504,6 +492,7 @@ print counts["milk"];`,
   ...verificationLessons,
   ...exceptionLessons,
   ...deferLessons,
+  ...mutationLessons,
   {
     chapter: 'Playground', name: 'Your code', icon: 'file-code',
     guide: 'Write your own Zacscript. Run starts fresh each time. Your draft stays here while you explore lessons, until you reload.',

@@ -17,7 +17,8 @@ const $ = selector => document.querySelector(selector);
 const output = $('#output');
 const status = $('#status');
 const contracts = $('#contracts');
-const keywords = 'fun return print var const if else for in while next break class this nil true false begin rescue raise assert switch case default and or retry ignore exception delegate use as defer require ensure'.split(' ');
+const strict = $('#strict');
+const keywords = 'fun return print var const if else for in while next break class this nil true false begin rescue raise assert switch case default and or retry ignore exception delegate use as defer require ensure mut'.split(' ');
 const builtins = 'filter map reduce find any all sortBy groupBy mapKeys mapValues hasField delete clock str HashMap has len push pop insert remove'.split(' ');
 const keyword = new RegExp(`(?:${keywords.join('|')})\\b`);
 const language = StreamLanguage.define({
@@ -108,24 +109,27 @@ function finish(label, state = '') {
   worker?.terminate();
   worker = null;
   $('#run').hidden = false;
+  $('#effects').disabled = false;
   $('#stop').hidden = true;
   status.textContent = label;
   status.className = state;
 }
 
-async function run() {
+async function run(effectsOnly = false) {
   if (worker) return;
   output.textContent = '';
   const source = sourceWithinLimit(editor.state.doc);
   if (source === null) {
     return finish('Source exceeds 64 KiB.', 'error');
   }
-  const testOnly = !!selected.testOnly;
+  const testOnly = !effectsOnly && !!selected.testOnly;
   const contractsEnabled = contracts.checked;
-  const action = testOnly ? 'Testing…' : 'Running…';
+  const strictEnabled = !testOnly && strict.checked;
+  const action = effectsOnly ? 'Analyzing effects…' : testOnly ? 'Testing…' : 'Running…';
   status.textContent = module ? action : 'Loading interpreter…';
   status.className = '';
   $('#run').hidden = true;
+  $('#effects').disabled = true;
   $('#stop').hidden = false;
   let current;
   try {
@@ -138,14 +142,14 @@ async function run() {
       if (worker !== current) return;
       if (data.text) output.append(data.text);
       else if (data.error) finish(data.error, 'error');
-      else if (data.code === 0) finish(testOnly ? 'Tests passed' : 'Finished successfully', 'success');
+      else if (data.code === 0) finish(effectsOnly ? 'Effects analyzed (not executed)' : testOnly ? 'Tests passed' : 'Finished successfully', 'success');
       else if (testOnly && data.code === 1) finish('Tests failed', 'error');
       else finish(data.code === 65 ? 'Compile error' : 'Runtime error', 'error');
     };
     module ??= await loadModule();
     if (worker !== current) return;
     status.textContent = action;
-    current.postMessage({ module, source, testOnly, contractsEnabled });
+    current.postMessage({ module, source, testOnly, contractsEnabled, effectsOnly, strictEnabled });
     deadline = setTimeout(() => {
       if (worker === current) finish('Timed out after 5 seconds.', 'error');
     }, 5000);
@@ -174,6 +178,9 @@ function select(example) {
   $('#progress').hidden = freePlay;
   $('#lesson-index').open = true;
   $('#lesson-result').open = false;
+  $('#python-comparison').hidden = !example.pythonComparison;
+  $('#python-comparison').open = false;
+  $('#python-source').textContent = example.pythonComparison ?? '';
   $('#lesson-comparison').hidden = !example.comparison;
   $('#lesson-comparison').open = false;
   if (example.comparison) {
@@ -196,6 +203,8 @@ function select(example) {
   $('#lesson').textContent = example.name;
   $('#hint').textContent = example.guide;
   $('#contract-settings').hidden = !example.contractControls;
+  $('#mutation-settings').hidden = !example.mutationControls && !freePlay;
+  strict.checked = false;
   contracts.checked = true;
   $('#contract-state').textContent = 'On';
   $('#run span').textContent = example.testOnly ? 'Test' : 'Run';
@@ -299,7 +308,9 @@ window.addEventListener('hashchange', openLessonLink);
 createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
 $('#explain').onclick = () => explain(editor.state);
-$('#run').onclick = run;
+$('#run').onclick = () => run();
+$('#effects').onclick = () => run(true);
+strict.onchange = () => { output.textContent = ''; finish('Ready'); };
 $('#run-comparison').onclick = runComparison;
 contracts.onchange = () => {
   $('#contract-state').textContent = contracts.checked ? 'On' : 'Off';
