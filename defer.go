@@ -5,7 +5,7 @@ func (p *parser) startsDefer() bool {
 	if p.current.Type != TokenIdentifier || p.current.Lexeme != "defer" {
 		return false
 	}
-	look := p.scanner
+	look := p.scanner.lookahead()
 	next := look.ScanToken()
 	return next.Type == TokenIdentifier || next.Type == TokenThis || next.Type == TokenLeftParen && next.start > p.current.end
 }

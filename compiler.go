@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 )
@@ -1666,8 +1665,7 @@ func (p *parser) matchMut() bool {
 	if p.current.Type != TokenIdentifier || p.current.Lexeme != "mut" {
 		return false
 	}
-	s := p.scanner
-	s.modes = slices.Clone(s.modes)
+	s := p.scanner.lookahead()
 	switch s.ScanToken().Type {
 	case TokenIdentifier, TokenThis:
 		p.advance()
@@ -1684,8 +1682,7 @@ func (p *parser) arrowHead() bool {
 	if p.previous.Type != TokenLeftParen {
 		return false
 	}
-	s := p.scanner
-	s.modes = slices.Clone(s.modes)
+	s := p.scanner.lookahead()
 	t := p.current
 	for t.Type == TokenIdentifier {
 		modifier := t.Lexeme == "mut"

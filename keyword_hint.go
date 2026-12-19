@@ -5,7 +5,7 @@ func (p *parser) startsTryBlock() bool {
 	if p.current.Type != TokenIdentifier || p.current.Lexeme != "try" {
 		return false
 	}
-	look := p.scanner
+	look := p.scanner.lookahead()
 	return look.ScanToken().Type == TokenLeftBrace
 }
 

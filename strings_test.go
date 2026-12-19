@@ -63,6 +63,14 @@ func TestStringsCLI(t *testing.T) {
 			var a = [1]; print "${a} ${a[0] = 2} ${a}";`, "12 2\n[1] 2 [2]\n", "", 0},
 		{"nested expressions", `print "x=${1+2} ${true ? "茶${4 /* } */}" : missing}";
 			assert "${42}" == str(42);`, "x=3 茶4\n", "", 0},
+		{"rescue rethrow inside interpolation", `exception E;
+			begin {
+				print "value=${(fun() {
+					begin { raise E("original"); }
+					rescue E { raise; }
+					rescue { return 8; }
+				})()}";
+			} rescue E (e) { print e.message; }`, "original\n", "", 0},
 		{"escapes and paths", `const path = "C:\\new\\tea\q"; print path;
 			print "\"\${x}\"\n\t\\${3}\r!"; print "\\";`, "C:\\new\\tea\\q\n\"${x}\"\n\t\\3\r!\n\\\n", "", 0},
 		{"assertion literal", `begin { assert false, "\"bad\"\n\${x}!"; } rescue AssertionError (e) { print e.message; }`,

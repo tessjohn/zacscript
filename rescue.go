@@ -239,7 +239,7 @@ func (p *parser) rescueBody(handler, binding Token, catchAll, hasFamily bool) bo
 	// Only recognize direct statements, never infer what a call or branch does.
 	rethrow := false
 	if p.current.Type == TokenRaise {
-		s := p.scanner
+		s := p.scanner.lookahead()
 		next := s.ScanToken()
 		if next.Type == TokenIdentifier && next.Lexeme == binding.Lexeme {
 			next = s.ScanToken()
@@ -249,7 +249,7 @@ func (p *parser) rescueBody(handler, binding Token, catchAll, hasFamily bool) bo
 	var warning string
 	for p.current.Type != TokenRightBrace && p.current.Type != TokenEOF {
 		if p.lint != nil && warning == "" {
-			s := p.scanner
+			s := p.scanner.lookahead()
 			if p.current.Type == TokenRetry && s.ScanToken().Type == TokenSemicolon {
 				warning = "EH003: Unconditional retry has no limit. Consider a bounded retry."
 			} else if catchAll && p.current.Type == TokenReturn {

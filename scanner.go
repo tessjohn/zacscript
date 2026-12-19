@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type TokenType int
 
@@ -118,6 +121,14 @@ func NewScanner(source string) Scanner {
 		}
 	}
 	return Scanner{Source: source, Current: start, Line: 1}
+}
+
+// lookahead lets the parser scan ahead without changing interpolation state
+// or recording comments on the live scanner.
+func (s Scanner) lookahead() Scanner {
+	s.modes = slices.Clone(s.modes)
+	s.docComments = nil
+	return s
 }
 
 // ScanToken consumes only enough source for the next token, skipping whitespace

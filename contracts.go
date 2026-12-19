@@ -24,7 +24,7 @@ func (p *parser) startsContract() bool {
 	if p.current.Type != TokenIdentifier || (p.current.Lexeme != "require" && p.current.Lexeme != "ensure") {
 		return false
 	}
-	look := p.scanner
+	look := p.scanner.lookahead()
 	switch look.ScanToken().Type {
 	case TokenLeftParen, TokenLeftBracket, TokenMinus:
 		return look.Start > p.scanner.Current
