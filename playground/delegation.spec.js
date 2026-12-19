@@ -23,7 +23,7 @@ test('the four lessons run in order, including both deliberate assignment errors
     await page.click('#next');
   }
   await expect(page.locator('#chapter')).toHaveValue('Principles');
-  await expect(page.locator('#lesson')).toHaveText('Design by contract');
+  await expect(page.locator('#lesson')).toHaveText('Trust goes both ways');
 });
 
 test('the suggested edits work in each standalone lesson', async ({ page }) => {
