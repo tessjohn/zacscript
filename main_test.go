@@ -510,6 +510,35 @@ xs[-1];
 		stdout     string
 		stderrPart string
 	}{
+		{"philosophy", []string{"--philosophy"}, "print 99;\n", 0, `The Philosophy of ZacScript
+--------------------------
+
+No inheritance. Just delegation.
+Delegate responsibilities, not surprises.
+
+Trust but verify.
+Don't defend against everything. Agree on what must be true.
+
+It is what it is.
+Failure is inevitable. Recovery is a decision.
+
+It's not procrastination. It's defer.
+If someone else can do it, delegate it.
+If it can wait, defer it.
+Either way, make sure it gets done.
+
+Nothing consequential should be hidden in plain sight.
+Make consequences visible, not syntax louder.
+
+Why should a programming language be boring?
+Correctness is non-negotiable. Boredom is optional.
+
+ZacScript takes programming seriously, just not itself.
+`, ""},
+		{"philosophy single dash", []string{"-philosophy"}, "", 0, philosophyText, ""},
+		{"philosophy rejects script", []string{"--philosophy", script}, "", 64, "", "Usage:"},
+		{"philosophy rejects other mode", []string{"--philosophy", "-check"}, "", 64, "", "Usage:"},
+		{"philosophy advertised in help", []string{"--help"}, "", 0, "", "zacscript --philosophy"},
 		{"mutate normally", []string{mutations}, "", 0, "[9]\n", ""},
 		{"explain without executing", []string{"-explain", mutations + ":3"}, "", 0, mutations + ":3:1  adjust(scores)\n  May modify scores (" + mutations + ":1:18)\n", ""},
 		{"mutation JSON", []string{"-explain", "-json", mutations + ":3"}, "", 0, mutationJSON, ""},

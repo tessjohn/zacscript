@@ -1279,6 +1279,7 @@ Put flags before the script path: `go run . -lint example.zac` or `go run . -tra
 - `-contracts` enables [function contracts](#function-contracts). `-debug` and `-test` enable them by default. An explicit `-contracts=false` takes precedence in either flag order.
 - `-lint` adds advisory undefined-global warnings for successfully compiled files, sometimes suggesting a similar name. It also warns about ambiguous forwarded names when class declarations execute. It does not stop execution, change name resolution, check receiver types or apply to interactive input.
 - `-test` runs a file's `///` tests instead of the file (see [Tests](#tests)). It needs a file path and ignores `-lint`.
+- `--philosophy` (also `-philosophy`) prints Zacscript’s six guiding principles to standard output and exits successfully without opening a script or REPL. It must be used alone.
 - `-h` or `-help` displays help successfully.
 - Options stop being parsed at the first positional path, except that `-explain` also accepts `-json` immediately after the path.
 

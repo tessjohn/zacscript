@@ -13,8 +13,7 @@ test('the bundled interpreter runs every example', async ({ page }) => {
   const answers = {
     'Hello, world!': 'Hello, world!\nHello, Ada!\nHello, Linus!\nHello, Grace!',
     Numbers: '11\n12.5\n4.5', Strings: 'Hi, Zac!\nfalse', Booleans: 'true\nfalse\nfalse',
-    'Nil & optionals': 'nil\nReady\nfalse', Variables: '120\n180', 'Block scope': '2\n1',
-    'May the Type Be With You.': 'nil\nLuke',
+    'Nil & optionals': 'nil\nReady\nfalse', 'May the Type Be With You.': 'nil\nLuke', Variables: '120\n180', 'Block scope': '2\n1',
     'Why should a programming language be boring?': 'This meeting could have been a function.',
     'Nothing consequential should be hidden in plain sight.': '3\n2',
     Conditionals: 'Passed!', 'Logic & choice': 'true\nEnter', Switch: 'Go',
@@ -53,6 +52,25 @@ test('the bundled interpreter runs every example', async ({ page }) => {
     expect(await page.locator('#output').textContent()).toBe(answer + '\n');
   }
   await expect(page.locator('#next')).toBeDisabled();
+});
+
+test('six principles stay distinct from the type tutorial', async ({ page }) => {
+  await expect(page.locator('#principles')).toContainText('six principles');
+  await expect(page.locator('#choices > .principle-group:visible > summary, #choices > button:visible')).toHaveText([
+    'Delegation',
+    'Trust but verify',
+    'It is what it is.',
+    'It’s not procrastination. It’s defer.',
+    'Nothing consequential should be hidden in plain sight.',
+    'Why should a programming language be boring?',
+  ]);
+  await page.selectOption('#chapter', 'Tutorials');
+  const typeLesson = page.getByRole('button', { name: 'May the Type Be With You.', exact: true });
+  await expect(typeLesson).toBeVisible();
+  await typeLesson.click();
+  await page.click('#run');
+  await expect(page.locator('#status')).toHaveText('Finished successfully');
+  await expect(page.locator('#output')).toHaveText('nil\nLuke\n');
 });
 
 for (const width of [1280, 390]) {

@@ -7,10 +7,9 @@ export const principles = [
   { name: 'Delegation', chapter: 'Delegation', slug: 'delegation', heading: 'No inheritance. Just delegation.' },
   { name: 'Trust but verify', chapter: 'Trust but verify', slug: 'trust-but-verify', heading: 'Trust but verify.' },
   { name: 'It is what it is.', chapter: 'It is what it is.', slug: 'it-is-what-it-is', heading: 'Failure is inevitable. Recovery is a decision.' },
-  { name: 'May the Type Be With You.' },
-  { name: 'Why should a programming language be boring?' },
-  { name: 'Nothing consequential should be hidden in plain sight.' },
   { name: 'It’s not procrastination. It’s defer.', chapter: 'It’s not procrastination. It’s defer.', slug: 'defer', heading: 'If someone else can do it, delegate it. If it can wait, defer it. Either way, make sure it gets done.' },
+  { name: 'Nothing consequential should be hidden in plain sight.' },
+  { name: 'Why should a programming language be boring?' },
 ];
 
 export const examples = [
@@ -65,6 +64,16 @@ print note;
 print nil == false;`,
   },
   {
+    name: 'May the Type Be With You.', icon: 'variable',
+    guide: 'Zac likes Star Wars. I like Rust. I’d like the compiler to insist I check for nil. That’s still on my wish list. For now, str? says a string might be nil. Run it and you’ll see nil, then “Luke”. The assertion stays quiet unless I put the wrong pilot in the cockpit.',
+    source: `var pilot: str?;
+print pilot;
+
+pilot = "Luke";
+assert pilot == "Luke", "Wrong pilot!";
+print pilot;`,
+  },
+  {
     name: 'Variables', icon: 'variable',
     guide: 'Declare a variable with var. Use const for a value that can be computed at compile time and never reassigned.',
     source: `const MINUTE = 60;
@@ -85,17 +94,7 @@ print minutes * MINUTE;`,
 print level;`,
   },
   {
-    chapter: 'Principles', name: 'May the Type Be With You.', icon: 'variable',
-    guide: 'Zac likes Star Wars. I like Rust. I’d like the compiler to insist I check for nil. That’s still on my wish list. For now, str? says a string might be nil. Run it and you’ll see nil, then “Luke”. The assertion stays quiet unless I put the wrong pilot in the cockpit.',
-    source: `var pilot: str?;
-print pilot;
-
-pilot = "Luke";
-assert pilot == "Luke", "Wrong pilot!";
-print pilot;`,
-  },
-  {
-    name: 'Why should a programming language be boring?', icon: 'braces',
+    chapter: 'Principles', name: 'Why should a programming language be boring?', icon: 'braces',
     guide: 'Run it. Zac has a proposal for the next meeting. Then change print to pritn: the compiler has a suggestion of its own.',
     source: `print "This meeting could have been a function.";`,
   },

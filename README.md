@@ -4,6 +4,8 @@
 
 [Try the playground](#try-zacscript-in-your-browser) · [Write your first program](#get-started) · [Read the language guide](docs/language-specification.md)
 
+ZacScript takes programming seriously, just not itself. Run `go run . --philosophy` (or `zacscript --philosophy` after building) to read its six guiding principles.
+
 ## 1. No inheritance. Just delegation.
 
 Zac is very good at delegation. So even before I knew how to implement a class, I had a question. Do I really have to implement inheritance? Can't I just delegate?
@@ -76,6 +78,10 @@ Run `go run . -contracts car.zac` to see `50`, or `go run . -test car.zac` to ru
 
 Contracts run with `-contracts`, `-debug` or `-test`. Ordinary runs skip them. A replacement engine doesn't inherit these guarantees. `delegate` checks the method name.
 
+**May the Type Be With You.** Zac likes Star Wars. I like Rust.
+
+Next on my wish list is an idea from Rust's `Option`. I can already write [`str?`](docs/language-specification.md#types) to say a string might be `nil`. I'd like the compiler to insist I check, then remember that I did. That last bit is TypeScript-style narrowing. Both checks are still proposals.
+
 ## 3. It is what it is.
 
 I knew this one had to be about exceptions. My only question was, how many times do we try before we say it?
@@ -109,15 +115,21 @@ Here's the part I like about Zacscript. Before you can say **“It is what it is
 
 Try the [receipt delivery example](testdata/exceptions.zac) to see what happens when the next attempt succeeds, and how Zacscript [keeps the original cause](docs/adr/0019-preserve-failures-during-recovery-and-cleanup.md) when recovery fails.
 
-## 4. May the Type Be With You.
+## 4. It's not procrastination. It's defer.
 
-Zac likes Star Wars. I like Rust. So naturally, I did a little borrowing.
+> If someone else can do it, delegate it.\
+> If it can wait, defer it.\
+> Either way, make sure it gets done.
 
-Zacscript already [runs examples in comments](docs/adr/0012-add-tests-in-comments.md) and keeps [`assert` switched on](docs/adr/0010-add-assertions.md), even when contracts are off.
+When I write `push(path, name);`, I already know I owe the caller a `pop`. I can write `defer pop(path);` right there. Zacscript runs it when the function exits, even on an early return or exception. Try `go run . -test testdata/defer.zac` or see [when to choose `use` or `defer`](docs/adr/0028-defer-calls-until-function-exit.md#who-owns-cleanup-and-who-checks-it).
 
-Next on my wish list is an idea from Rust's `Option`. I can already write [`str?`](docs/language-specification.md#types) to say a string might be `nil`. I'd like the compiler to insist I check, then remember that I did. That last bit is TypeScript-style narrowing. Both checks are still proposals.
+## 5. Nothing consequential should be hidden in plain sight.
 
-## 5. Why should a programming language be boring?
+Make consequences visible, not syntax louder. If I ask a function to count my chocolates, I don't expect it to eat one. The compiler's static mutation analysis can trace potential changes at call sites without running the script.
+
+Run `zacscript -explain path/to/script.zac` to inspect potential mutations and their origins. Unknown effects remain unknown; no detected mutation is not a guarantee of purity. See [ADR 0030](docs/adr/0030-explain-mutation.md).
+
+## 6. Why should a programming language be boring?
 
 Yoda said, “Do. Or do not. There is no try.” I took him a little too literally.
 
@@ -141,9 +153,7 @@ Fix all three and check again.
 
 > May the Force be with you.
 
-Open **Star Wars** in the [Zacscript Playground](https://tessjohn.github.io/zacscript/) and press **Check** in each lesson. Try changing the code. The compiler writes the punchlines.
-
-## 6. Nothing consequential should be hidden in plain sight.
+Open **Why should a programming language be boring?** in the [Zacscript Playground](https://tessjohn.github.io/zacscript/) and try misspelling a keyword. The compiler writes the punchlines.
 
 ## Get started
 
@@ -213,14 +223,6 @@ go run . -test testdata/exceptions.zac         # run its assertions
 ## Managed scopes with `use`
 
 `use VerboseLogging(settings) as active { ... }` turns on detailed logging for one block. Zacscript calls `acquire()` on entry and `release(error)` on exit, even on an early return or an exception. `use` is now a reserved word. Run `go run . -test testdata/use.zac` or read the [managed scope example](docs/language-specification.md#managed-scopes-with-use).
-
-## It's not procrastination. It's `defer`.
-
-> If someone else can do it, delegate it.\
-> If it can wait, defer it.\
-> Either way, make sure it gets done.
-
-When I write `push(path, name);`, I already know I owe the caller a `pop`. I can write `defer pop(path);` right there. Zacscript runs it when the function exits, even on an early return or exception. Try `go run . -test testdata/defer.zac` or see [when to choose `use` or `defer`](docs/adr/0028-defer-calls-until-function-exit.md#who-owns-cleanup-and-who-checks-it).
 
 ## Testing the current language
 
