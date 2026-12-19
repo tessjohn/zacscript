@@ -46,15 +46,16 @@ func main() {
 	lint := flags.Bool("lint", false, "warn about risky rescues, undefined globals and ambiguous forwarding in script files")
 	test := flags.Bool("test", false, "run the file's /// assert tests instead of the file")
 	check := flags.Bool("check", false, "compile a script without running it")
+	strict := flags.Bool("strict", false, "require explicit mutation permissions in a script")
 	explain := flags.Bool("explain", false, "explain possible mutations without running the script")
 	asJSON := flags.Bool("json", false, "write -explain results as JSON")
 	emitGo := flags.Bool("emit-go", false, "write standalone Go source for the experimental numeric subset")
 	debug := flags.Bool("debug", false, "enable development checks and source excerpts")
 	contracts := flags.Bool("contracts", false, "check require and ensure (default on with -debug or -test)")
 	flags.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: zacscript [-trace] [-lint] [-debug] [-contracts=true|false] [path]")
+		fmt.Fprintln(os.Stderr, "Usage: zacscript [-strict] [-trace] [-lint] [-debug] [-contracts=true|false] [path]")
 		fmt.Fprintln(os.Stderr, "       zacscript -test [-trace] [-contracts=true|false] path")
-		fmt.Fprintln(os.Stderr, "       zacscript -check [-lint] [-contracts=true|false] path")
+		fmt.Fprintln(os.Stderr, "       zacscript -check [-strict] [-lint] [-contracts=true|false] path")
 		fmt.Fprintln(os.Stderr, "       zacscript -explain [-json] path[:line]")
 		fmt.Fprintln(os.Stderr, "       zacscript -emit-go path")
 		fmt.Fprintln(os.Stderr, "       zacscript --philosophy")
@@ -77,13 +78,16 @@ func main() {
 	}
 
 	stderr, err := os.Stderr.Stat()
-	vm := VM{TraceExecution: *trace, Contracts: *debug || *test, excerpts: *debug || (err == nil && stderr.Mode()&os.ModeCharDevice != 0)}
+	vm := VM{Strict: *strict, TraceExecution: *trace, Contracts: *debug || *test, excerpts: *debug || (err == nil && stderr.Mode()&os.ModeCharDevice != 0)}
 	flags.Visit(func(f *flag.Flag) {
 		if f.Name == "contracts" {
 			vm.Contracts = *contracts
 		}
 	})
 	switch {
+	case *strict && (flags.NArg() != 1 || *test || *explain || *emitGo):
+		flags.Usage()
+		os.Exit(64)
 	case *explain:
 		trailingJSON := flags.NArg() == 2 && (flags.Arg(1) == "-json" || flags.Arg(1) == "--json")
 		if (!trailingJSON && flags.NArg() != 1) || *check || *lint || *test || *emitGo || *trace || *debug {
@@ -166,6 +170,17 @@ func explainFile(vm *VM, path string, asJSON bool) int {
 	}
 	for _, e := range entries {
 		fmt.Printf("%s:%d:%d  %s\n", path, e.Location.Line, e.Location.Column, e.Expression)
+		positions, action := e.Declared, "Requires"
+		if len(e.Granted) != 0 {
+			positions, action = e.Granted, "Grants"
+		}
+		for _, slot := range positions {
+			if slot == 0 {
+				fmt.Printf("  %s mut for the receiver.\n", action)
+			} else {
+				fmt.Printf("  %s mut for argument %d.\n", action, slot)
+			}
+		}
 		if len(e.Effects) == 0 {
 			fmt.Println("  No mutation detected.")
 		}

@@ -568,6 +568,42 @@ Global recursion and mutual recursion are allowed, provided the required globals
 
 Rule references: **FUN-01, FUN-02, FUN-03, FUN-04**.
 
+### Mutation permissions
+
+**An explicit `mut` declaration requires a matching `mut` at the call in both modes.** In normal mode the compiler infers changes to each unmarked parameter independently. With `-strict`, unmarked parameters and receivers are read-only. Types are optional in both modes.
+
+```javascript
+fun copyFirst(source, mut destination: [num]) {
+  var out = destination;
+  push(mut out, source[0]);
+}
+var scores = [10];
+var saved = [5];
+copyFirst(scores, mut saved);
+print saved; // [5, 10]
+```
+
+In normal mode you may omit `mut` on `push` above. You must still write `copyFirst(scores, mut saved)` because `destination` explicitly requests permission. Removing both markers for `destination` works in normal mode. Strict mode requires all three markers. It also rejects unnecessary grants. The first argument of `push`, `pop`, `insert`, `remove` and `delete` needs `mut` in strict mode. Give a literal a name before passing it as mutable.
+
+```javascript
+class Counter {
+  init() { this.n = 0; }
+  mut increment() { this.n += 1; }
+  read() { return this.n; }
+}
+var counter = Counter();
+mut counter.increment();
+var increment = counter.increment;
+mut increment(); // The saved method still has its receiver.
+print counter.read(); // 2
+```
+
+`mut increment()` requests permission for `this`. You can initialize fields of a new object in `init` without marking the receiver. Calling `init` on an existing instance needs a receiver grant in strict mode. A caller may grant permission for a receiver and individual arguments independently, as in [the transfer example](adr/0030-explain-mutation.md#the-meaning-of-mut-stays-the-same-in-both-modes).
+
+Strict mode checks writes through fields, indexes and local aliases. You can change a new local collection, but it may hold a borrowed object. Rebinding a local variable does not itself change the original object. Strict mode rejects unresolved write targets and global reassignment. It does not freeze objects or impose exclusive ownership.
+
+The compiler checks known calls, including recursive ones, before execution. For callbacks, saved methods and dynamic dispatch the VM checks the selected function before its body runs. A missing grant raises `TypeError`. Use `-strict -check` for the static checks alone. `-explain` shows inferred writes separately from explicit permissions.
+
 ## Types
 
 ### Write types on parameters and return values
@@ -1275,6 +1311,7 @@ Put flags before the script path: `go run . -lint example.zac` or `go run . -tra
 
 - `-trace` shows the stack and instructions before execution.
 - `-check` compiles one file without running or editing it. Combine with `-lint` for static warnings. Runtime forwarding warnings require execution. `-check` and `-test` cannot be combined.
+- `-strict path` checks [mutation permissions](#mutation-permissions) before execution. It works with `-check` and `-lint`, and requires a script file. It cannot be combined with `-test`, `-explain` or `-emit-go`.
 - `-explain path[:line]` reports possible mutations at functions and calls without executing the script. For example, `go run . -explain testdata/contracts.zac:41` traces `undo(edits)` to `pop(xs)` on line 26. Add `-json` for [structured results and limits](adr/0030-explain-mutation.md). No mutation detected does not guarantee purity.
 - `-contracts` enables [function contracts](#function-contracts). `-debug` and `-test` enable them by default. An explicit `-contracts=false` takes precedence in either flag order.
 - `-lint` adds advisory undefined-global warnings for successfully compiled files, sometimes suggesting a similar name. It also warns about ambiguous forwarded names when class declarations execute. It does not stop execution, change name resolution, check receiver types or apply to interactive input.

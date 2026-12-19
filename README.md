@@ -155,6 +155,19 @@ Fix all three and check again.
 
 Open **Why should a programming language be boring?** in the [Zacscript Playground](https://tessjohn.github.io/zacscript/) and try misspelling a keyword. The compiler writes the punchlines.
 
+**Infer first. Enforce when asked.** `zacscript -explain scores.zac` shows which arguments a call may change without running the file. Ordinary runs infer changes to unmarked parameters. Once a function requests `mut`, callers must grant it in both modes.
+
+For example, `adjust` asks for permission and the caller grants it:
+
+```javascript
+fun adjust(mut scores: [num]) { scores[0] = 100; }
+var scores = [10];
+adjust(mut scores);
+print scores; // [100]
+```
+
+Remove both markers and ordinary runs still print `[100]`. `zacscript -strict scores.zac` rejects the write because an unmarked parameter is read-only in strict mode. The same rule applies to the object a method changes: `mut alice.transfer(mut bob, 25)` grants permission for both accounts. See [mutation permissions](docs/language-specification.md#mutation-permissions).
+
 ## Get started
 
 With Go 1.27 or newer, save this as `greet.zac` in the repository root. The `///` line is both an example for the next reader and a test they can run.

@@ -9,13 +9,13 @@ fun lib_filter(xs, test: fun) {
     return out;
   }
   var out = [];
-  for (var x in xs) if (test(x)) push(out, x);
+  for (var x in xs) if (test(x)) push(mut out, x);
   return out;
 }
 
 fun lib_map(xs: list, transform: fun): list {
   var out = [];
-  for (var x in xs) push(out, transform(x));
+  for (var x in xs) push(mut out, transform(x));
   return out;
 }
 
@@ -60,7 +60,7 @@ fun lib_all(xs, test: fun): bool {
 
 fun lib_sortBy(xs: list, key: fun): list {
   var pairs = [];
-  for (var x in xs) push(pairs, [key(x), x]);
+  for (var x in xs) push(mut pairs, [key(x), x]);
   return sorted(pairs);
 }
 
@@ -69,7 +69,7 @@ fun lib_groupBy(xs: list, key: fun): map {
   for (var x in xs) {
     var k = key(x);
     if (!has(groups, k)) groups[k] = [];
-    push(groups[k], x);
+    push(mut groups[k], x);
   }
   return groups;
 }
