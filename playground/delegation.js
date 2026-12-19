@@ -5,7 +5,7 @@ export const delegationLessons = [
     question: 'Both classes define makeDecision(). Whose answer does zac.makeDecision() print?',
     expected: 'Engineer: We discussed the problem for two hours.\nZac (Manager): Ship it by Friday.',
     explanation: 'Zac delegates only attendMeeting() to the Engineer. When you call zac.makeDecision(), Zac’s own method sets the deadline.',
-    rationale: 'Adding resign() to Engineer tomorrow shouldn’t make zac.resign() work. The list keeps Zac’s responsibilities stable as Engineer changes. Ruby’s def_delegators and Scala 3’s export lists inspired this approach.',
+    rationale: 'Reusing a component should not expose every operation it supports. Zac forwards attendMeeting() and implements makeDecision() himself. An explicit forwarding list keeps Zac’s public API stable when Engineer gains new methods. You choose which of the component’s methods become part of Zac’s API. Ruby’s def_delegators and Scala 3’s export lists inspired this approach.',
     tryIt: 'Change zac.makeDecision() to zac.engineer.makeDecision() to hear the Engineer’s verdict.',
     adr: 'method-lists',
     source: `class Engineer {
