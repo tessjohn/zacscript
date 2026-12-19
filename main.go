@@ -13,8 +13,35 @@ import (
 	"strings"
 )
 
+const philosophyText = `The Philosophy of ZacScript
+--------------------------
+
+No inheritance. Just delegation.
+Delegate responsibilities, not surprises.
+
+Trust but verify.
+Don't defend against everything. Agree on what must be true.
+
+It is what it is.
+Failure is inevitable. Recovery is a decision.
+
+It's not procrastination. It's defer.
+If someone else can do it, delegate it.
+If it can wait, defer it.
+Either way, make sure it gets done.
+
+Nothing consequential should be hidden in plain sight.
+Make consequences visible, not syntax louder.
+
+Why should a programming language be boring?
+Correctness is non-negotiable. Boredom is optional.
+
+ZacScript takes programming seriously, just not itself.
+`
+
 func main() {
 	flags := flag.NewFlagSet("zacscript", flag.ContinueOnError)
+	philosophy := flags.Bool("philosophy", false, "why ZacScript is the way it is")
 	trace := flags.Bool("trace", false, "show the stack and each instruction before execution")
 	lint := flags.Bool("lint", false, "warn about risky rescues, undefined globals and ambiguous forwarding in script files")
 	test := flags.Bool("test", false, "run the file's /// assert tests instead of the file")
@@ -30,6 +57,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "       zacscript -check [-lint] [-contracts=true|false] path")
 		fmt.Fprintln(os.Stderr, "       zacscript -explain [-json] path[:line]")
 		fmt.Fprintln(os.Stderr, "       zacscript -emit-go path")
+		fmt.Fprintln(os.Stderr, "       zacscript --philosophy")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(os.Args[1:]); err != nil {
@@ -37,6 +65,15 @@ func main() {
 			return
 		}
 		os.Exit(64)
+	}
+
+	if *philosophy {
+		if flags.NArg() != 0 || flags.NFlag() != 1 {
+			flags.Usage()
+			os.Exit(64)
+		}
+		fmt.Print(philosophyText)
+		return
 	}
 
 	stderr, err := os.Stderr.Stat()
