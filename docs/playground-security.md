@@ -35,6 +35,10 @@ A future desktop [language server](https://microsoft.github.io/language-server-p
 
 Before release, check that `var total = ;` highlights only `;`, even after an emoji in a string on the same line. Correcting the expression or switching lessons must clear the error. Analyzing `print 42; while (true) {}` must produce no output and never start the loop.
 
+## Effects explains possible mutations without executing the draft
+
+**Effects** uses the compiler’s `-explain` analysis in a fresh, independent analysis worker. It compiles the current snapshot without interpreting code. It never contacts an AI model. The source and serialized report are each limited to 64 KiB; the worker has a five-second deadline and the same best-effort 64 MiB WASM memory check. Closing the dialog terminates outstanding analysis and discards its results. Reports are rendered as text and remain in the dialog until closed. Selecting a line filters the snapshot locally. No detected mutation is not a proof of purity; the first phase reports unresolved effects as unknown.
+
 ## Explain asks before every request
 
 Select code or wait for an editor error, then choose **Explain**. If there are several choices, pick one and review the preview. **Allow once & explain** lets the page check availability and request one explanation. Opening the dialog, changing the choice and declining do not access the model. Editing, completion, compiler checks and Run work without AI.

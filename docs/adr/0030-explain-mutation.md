@@ -33,6 +33,8 @@ Save the example as `scores.zac`. Run `zacscript -explain scores.zac:6` to selec
 
 The first phase follows simple local aliases and uniquely defined top-level functions. It does not prove reachability, track object identity across stores, or infer general effects such as I/O or escaping exceptions. It skips writes confined to fresh local lists. Empty `effects` means no mutation detected within this scope.
 
+The WASM playground exposes the same versioned report through **Effects**. It analyzes the current draft without running it, supports showing the whole program or the selected lines, and keeps the optional AI Explain action separate. See [Playground security and privacy](../playground-security.md#effects-explains-possible-mutations-without-executing-the-draft).
+
 ## Preserve permission information from day one
 
 Keep parameter positions distinct from names, receiver fields distinct from arguments, and direct writes distinct from propagation through aliases and calls. Retain certainty and source origins. Test these distinctions now so later checks can use the same analysis, including when two parameters receive the same object.

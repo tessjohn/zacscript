@@ -101,7 +101,7 @@ print pilot;`,
   },
   {
     name: 'Nothing consequential should be hidden in plain sight.', icon: 'list',
-    guide: 'I asked you to count my chocolates. Who said you could have one? Run it and you’ll see 3, then 2. The name says count. The pop quietly takes a chocolate out of my box. Delete that line and count again.',
+    guide: 'I asked you to count my chocolates. Who said you could have one? Run it and you’ll see 3, then 2. The name says count. The pop quietly takes a chocolate out of my box. Click Effects before running to see what count(box) may change, then delete pop(chocolates) and compare the reports.',
     source: `fun count(chocolates) {
   var total = len(chocolates);
   pop(chocolates);

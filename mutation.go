@@ -249,6 +249,11 @@ type effectInfo struct {
 	Origin    effectLocation `json:"origin"`
 }
 
+type mutationReport struct {
+	SchemaVersion int           `json:"schemaVersion"`
+	Entries       []explanation `json:"entries"`
+}
+
 type explanation struct {
 	Expression string         `json:"expression"`
 	Location   effectLocation `json:"location"`
