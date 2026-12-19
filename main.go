@@ -114,10 +114,7 @@ func explainFile(vm *VM, path string, asJSON bool) int {
 		entries = selected
 	}
 	if asJSON {
-		report := struct {
-			SchemaVersion int           `json:"schemaVersion"`
-			Entries       []explanation `json:"entries"`
-		}{1, entries}
+		report := mutationReport{SchemaVersion: 1, Entries: entries}
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 74

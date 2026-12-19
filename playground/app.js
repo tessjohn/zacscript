@@ -11,6 +11,7 @@ import {
 import { examples, principles } from './examples.js';
 import { analyze, loadModule, sourceWithinLimit } from './analysis.js';
 import { explain } from './explain.js';
+import { explainEffects } from './effects.js';
 import './style.css';
 
 const $ = selector => document.querySelector(selector);
@@ -298,6 +299,7 @@ function openLessonLink() {
 window.addEventListener('hashchange', openLessonLink);
 createIcons({ icons: { ArrowUpRight, BookOpen, Box, Braces, Copy, Cpu, FileCode, GitBranch,
   Hand, Layers, List, MessageCircleQuestion, Play, Repeat, RotateCcw, ShieldCheck, Square, Terminal, Trash2, Variable } });
+$('#effects').onclick = () => explainEffects(editor.state);
 $('#explain').onclick = () => explain(editor.state);
 $('#run').onclick = run;
 $('#run-comparison').onclick = runComparison;
@@ -325,7 +327,7 @@ $('#copy').onclick = async () => {
 };
 if (/Mac|iPhone|iPad/.test(navigator.platform)) $('kbd').textContent = '⌘ ↵';
 document.addEventListener('keydown', event => {
-  if (!$('#explanation').open && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+  if (!$('#explanation').open && !$('#effects-dialog').open && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     event.preventDefault();
     event.stopPropagation();
     run();

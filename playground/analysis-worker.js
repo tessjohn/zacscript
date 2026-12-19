@@ -7,5 +7,5 @@ self.onmessage = async ({ data }) => {
     // Go installs analyzeDraft before yielding to the worker's event loop.
     go.run(instance);
   }
-  postMessage(self.analyzeDraft(data.source));
+  postMessage(data.mode === 'effects' ? self.explainDraft(data.source) : self.analyzeDraft(data.source));
 };

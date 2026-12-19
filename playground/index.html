@@ -54,7 +54,8 @@
       <section class="editor">
         <div class="bar">
           <h2><i data-lucide="file-code"></i>main.zac</h2>
-          <button id="explain" aria-haspopup="dialog" title="Explain a selection or compiler error"><i data-lucide="message-circle-question"></i>Explain</button>
+          <button id="effects" aria-haspopup="dialog" title="Explain possible mutations without running code">Effects</button>
+          <button id="explain" aria-haspopup="dialog" title="Explain a selection or compiler error with AI"><i data-lucide="message-circle-question"></i>Explain</button>
           <button id="reset" title="Reset example" aria-label="Reset example"><i data-lucide="rotate-ccw"></i></button>
           <button id="copy" title="Copy code" aria-label="Copy code"><i data-lucide="copy"></i></button>
           <button id="run"><i data-lucide="play"></i><span>Run</span> <kbd>Ctrl ↵</kbd></button>
@@ -99,6 +100,18 @@
     </div>
     <footer><i data-lucide="cpu"></i>Runs locally with WebAssembly</footer>
   </main>
+  <dialog id="effects-dialog" aria-labelledby="effects-title">
+    <h2 id="effects-title">Mutation effects</h2>
+    <p>Static compiler analysis. No code runs, and no AI is used.</p>
+    <label for="effects-scope">Show</label>
+    <select id="effects-scope" disabled>
+      <option value="all">Whole program</option>
+      <option value="line">Current line or selection</option>
+    </select>
+    <p class="caution">Possible changes are not guaranteed to execute. Unknown effects and no detected mutation do not prove that code is read-only.</p>
+    <pre id="effects-report" tabindex="0" aria-label="Compiler mutation report" role="status"></pre>
+    <div class="steps"><button id="effects-close" autofocus>Close</button></div>
+  </dialog>
   <dialog id="explanation" aria-labelledby="explain-title">
     <h2 id="explain-title"><i data-lucide="cpu"></i>Explain with Gemini Nano</h2>
     <select id="topic" aria-label="What to explain"></select>

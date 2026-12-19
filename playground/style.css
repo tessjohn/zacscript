@@ -146,7 +146,10 @@ dialog {
 }
 dialog::backdrop { background: #000b; }
 dialog h2 { font-size: 21px; margin-bottom: 16px; }
-#topic { width: 100%; font: 600 15px Space, sans-serif; padding: 6px; color: inherit; }
+#effects-scope, #topic { width: 100%; font: 600 15px Space, sans-serif; padding: 6px; color: inherit; }
+#effects-scope { margin-top: 6px; }
+#effects-dialog label { display: block; margin-top: 14px; font-size: 14px; }
+#effects-report { margin-top: 12px; padding: 12px; background: #060911; font-size: 13px; max-height: 42vh; }
 #topic:disabled { appearance: none; background: none; border: none; padding: 0; opacity: 1; }
 #excerpt { margin-top: 8px; background: #191f30; border-radius: 6px; padding: 12px; font-size: 14px; max-height: 20vh; }
 #answer { color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32vh; overflow: auto; }
@@ -159,6 +162,7 @@ dialog .steps { justify-content: flex-end; margin-top: 20px; }
 }
 @media(max-width: 440px), (min-width: 741px) and (max-width: 790px) {
   #explain svg, .editor h2 svg { display: none; }
+  .editor .bar { height: auto; min-height: 56px; flex-wrap: wrap; row-gap: 2px; padding-block: 4px; }
   .editor .bar button { padding-inline: 5px; }
   .editor .bar { padding-inline: 5px; }
 }
