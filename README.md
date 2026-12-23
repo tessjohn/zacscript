@@ -1,6 +1,6 @@
 # ZacScript
 
-**Some people inspire poetry. Zac inspired a programming language. Naturally, it supports delegation.**
+**Some people inspire poetry. Zac inspired a programming language.**
 
 An experimental programming language inspired by one person's philosophy of life and another person's curiosity about compilers.
 
