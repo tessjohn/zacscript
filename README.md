@@ -167,6 +167,10 @@ ZacScript is dynamically typed, with optional type annotations and type inferenc
 - [Language comparisons](docs/reliability-features.md) and [interactive feature comparison](docs/feature-comparison.html).
 - [Local development](docs/getting-started.md) and [contributor guide](CONTRIBUTING.md).
 
+## License
+
+ZacScript is [MIT-licensed](LICENSE). You can use, modify and redistribute it, including commercially, while keeping the copyright and license notices. Third-party credits and terms appear in [Third-party notices](THIRD_PARTY_NOTICES.md).
+
 ---
 
 *ZacScript takes programming seriously, just not itself.*
