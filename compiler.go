@@ -2365,7 +2365,7 @@ func (p *parser) binaryType(operator Token, left, right staticType) staticType {
 
 // sameType is the type of an expression that gives one of two values.
 func sameType(a, b staticType) staticType {
-	if a.kind == b.kind && a.name == b.name && a.nilable == b.nilable && a.signature == b.signature {
+	if a.sameAs(b) && a.signature == b.signature {
 		return a
 	}
 	return staticType{}
